@@ -12,6 +12,8 @@ build step, no framework, no dependencies.
 index.html          the page (all content and numbers live here)
 assets/site.css     styles
 assets/site.js      scroll edge, reveal on scroll, code tabs, copy buttons (works without JS too)
+assets/viz.css      styles of the animated explainers
+assets/viz.js       the four animations in “Inside the model” (no dependencies)
 assets/favicon.svg
 assets/img/         web-sized figures from paper/figures and the Blender loss-landscape renders
 .nojekyll           tells GitHub Pages to serve the files as they are
@@ -24,6 +26,23 @@ cd omoikane-site
 python3 -m http.server 8765
 # open http://localhost:8765
 ```
+
+## The animations
+
+The “Inside the model” section has four animations, built by `assets/viz.js` from plain HTML and CSS:
+
+1. **Forward pass**: one token from id to logits through the ten layers, block by block, with each block's shape,
+   parameters and cache; the *Positions* button shows the three blocks that use rotary positions.
+2. **Decoding cache**: the numbers each layer holds as the context grows to 4,096 tokens, against an all-attention
+   model with the same heads (fixed 28,032 per GDN layer, 112 per token per MLA layer, 768 per token per attention
+   layer).
+3. **Gated delta rule**: a toy 8 × 8 head computed live: decay by α, recall Sᵀk, write β k (v − Sᵀk)ᵀ.
+4. **Routing**: sigmoid scores, the best 2 of 4 groups, top-4 experts plus the shared one, and the bias update
+   that balances the load (simulated scores, exaggerated bias step).
+
+Each plays only while it is on screen, can be paused, stepped and scrubbed, and does not autoplay when the visitor
+asks for reduced motion. Shapes, counts and cache sizes are the model's; the words, chosen experts, toy state and
+router scores are illustrative, and each panel says so.
 
 ## Publish with GitHub Pages
 
