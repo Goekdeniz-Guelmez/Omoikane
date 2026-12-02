@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js" data-report="Omoikane_technical_report.pdf">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Omoikane-50M-A27M — a hybrid MoE language model trained on one Mac mini</title>
+  <meta name="description" content="Omoikane-50M-A27M: a hybrid Gated DeltaNet and latent-attention mixture-of-experts language model (48.3M parameters, 27.1M active) trained from scratch with MLX on a single Mac mini M4. Architecture, training pipeline, results and loss landscapes.">
+  <meta name="author" content="Gökdeniz Gülmez">
+  <meta name="color-scheme" content="light dark">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Omoikane-50M-A27M — learning when to forget and where to look">
+  <meta property="og:description" content="A hybrid Gated DeltaNet + MLA mixture-of-experts language model, 48.3M parameters with 27.1M active, trained from scratch on one Mac mini M4.">
+  <meta property="og:url" content="https://goekdeniz-guelmez.github.io/Omoikane/">
+  <meta property="og:image" content="https://goekdeniz-guelmez.github.io/Omoikane/assets/img/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://goekdeniz-guelmez.github.io/Omoikane/assets/img/og.jpg">
+  <link rel="canonical" href="https://goekdeniz-guelmez.github.io/Omoikane/">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Space+Grotesk:wght@300..700&display=swap">
+  <link rel="stylesheet" href="assets/site.css">
+  <script defer src="assets/site.js"></script>
+</head>
+<body>
+<main id="top">
+  <a class="skip" href="#models">Skip to content</a>
+  <div class="scrollGlassEdge scrollGlassEdgeTop" aria-hidden="true"></div>
+  <div class="scrollGlassEdge scrollGlassEdgeBottom" aria-hidden="true"></div>
+
+  <nav class="nav shell" aria-label="Main navigation">
+    <a class="brand" href="#top">OMOIKANE<span>50M-A27M</span></a>
+    <div class="navLinks">
+      <a href="#models">Models</a>
+      <a href="#architecture">Architecture</a>
+      <a href="#training">Training</a>
+      <a href="#results">Results</a>
+      <a class="optional" href="#long-context">Long context</a>
+      <a href="#landscapes">Landscapes</a>
+      <a class="optional" href="#limitations">Limitations</a>
+      <a href="#cite">Cite</a>
+      <a class="reportOnly" data-report-link="download" aria-disabled="true">Paper ↓</a>
+      <a class="huggingFaceLink" href="https://huggingface.co/models?author=Goekdeniz-Guelmez&amp;search=Omoikane-50M-A27M" target="_blank" rel="noreferrer">Hugging Face ↗</a>
+    </div>
+  </nav>
+
+  <header class="hero shell">
+    <div class="heroImage">
+      <picture>
+        <source media="(max-width: 900px)" srcset="assets/img/hero_mobile.jpg">
+        <img src="assets/img/hero.jpg" srcset="assets/img/hero_small.jpg 1300w, assets/img/hero.jpg 2600w" sizes="(max-width: 1432px) 100vw, 1360px"
+             width="2600" height="990" alt="The loss landscape of Omoikane-50M-A27M-Base rendered in 3D: a viridis-coloured surface with contour lines, two dark basins and a yellow ridge, on a dark background.">
+      </picture>
+      <div class="heroStamp heroStampLeft">Loss landscape of Base<br>rendered in Blender</div>
+      <div class="heroStamp">Trained from scratch<br>on one Mac mini M4</div>
+    </div>
+    <div class="heroTitle" data-reveal>
+      <p>Technical report · Learning when to forget and where to look</p>
+      <h1>OMOIKANE<br><em class="liquidWord">50M-A27M.</em></h1>
+    </div>
+  </header>
+
+  <section class="intro shell" data-reveal aria-label="Summary">
+    <div class="kicker">Hybrid MoE, one desk<b lang="ja">思兼</b></div>
+    <p>
+      A hybrid mixture-of-experts language model, pre-trained, taught longer contexts and fine-tuned from random
+      weights on a single Mac mini.
+      <span class="introNote">Gated DeltaNet and multi-head latent attention, 16 routed experts and multi-token prediction:
+        48.3M parameters, 27.1M active per token, pre-trained on 2.5B tokens in 6.6 days with MLX and a custom Metal kernel.
+        Preference training, the last phase, is running now.</span>
+      <span class="introNote">Named after Omoikane, the Shinto deity of wisdom and counsel who thinks many thoughts together.</span>
+    </p>
+    <span class="star" aria-hidden="true">✦</span>
+  </section>
+
+  <!-- ================================================================ MODELS -->
+  <section class="modelRange" id="models">
+    <div class="shell">
+      <div class="rangeLead" data-reveal>
+        <div><span>Omoikane-50M-A27M</span><p>Four checkpoints, one lineage. Each phase starts from the final weights of the one before.</p></div>
+        <h2>Four phases.<br><em>One Mac mini.</em></h2>
+        <div class="rangeActions">
+          <a href="https://huggingface.co/Goekdeniz-Guelmez/Omoikane-50M-A27M-Base" target="_blank" rel="noreferrer">Base on Hugging Face <span>↗</span></a>
+          <a href="https://huggingface.co/Goekdeniz-Guelmez/Omoikane-50M-A27M-Instruct" target="_blank" rel="noreferrer">Instruct on Hugging Face <span>↗</span></a>
+          <a href="#usage">Run it with transformers or MLX <span>↓</span></a>
+          <a data-report-link="open" aria-disabled="true" target="_blank" rel="noreferrer"><span class="whenReady">Read the technical report</span><span class="whenPending">Technical report</span> <span><span class="whenReady">↗</span><span class="whenPending">Coming soon</span></span></a>
+        </div>
+      </div>
+
+      <div class="modelCards">
+        <a class="modelCard" data-reveal href="https://huggingface.co/Goekdeniz-Guelmez/Omoikane-50M-A27M-Base" target="_blank" rel="noreferrer">
+          <div class="modelTop"><div class="modelSize">Base</div><span class="pill">Released</span></div>
+          <p class="phaseNote">Phase 1 · pre-training from random initialisation</p>
+          <h3>Omoikane-50M-A27M-Base</h3>
+          <p class="modelCopy">One pass over 2.495B tokens of web text, mathematics and code at 1,024 tokens, with Muon at a peak
+            learning rate of 3×10⁻³. 152,298 steps without a restart, a divergence or a loss spike.</p>
+          <dl class="modelSpecs">
+            <div><dt>Tokens</dt><dd>2.495B</dd></div>
+            <div><dt>Context</dt><dd>1,024</dd></div>
+            <div><dt>Wall-clock</dt><dd>158.9 h</dd></div>
+            <div><dt>Val. loss</dt><dd>2.758<small>ppl 15.8</small></dd></div>
+          </dl>
+          <span class="modelRule"></span>
+          <div class="modelFoot"><span>Model card</span><span>↗</span></div>
+        </a>
+        <a class="modelCard" data-reveal href="https://huggingface.co/Goekdeniz-Guelmez/Omoikane-50M-A27M-Base-4K" target="_blank" rel="noreferrer">
+          <div class="modelTop"><div class="modelSize">Base-4K</div><span class="pill">Released</span></div>
+          <p class="phaseNote">Phase 2 · context extension, 1,024 → 4,096</p>
+          <h3>Omoikane-50M-A27M-Base-4K</h3>
+          <p class="modelCopy">The rotary base of the two attention layers raised from 10⁵ to 2×10⁶, then 50M tokens at 4,096: 60%
+            long single documents, 40% replay of ordinary windows. Nothing lost on short text.</p>
+          <dl class="modelSpecs">
+            <div><dt>Tokens</dt><dd>50.0M</dd></div>
+            <div><dt>Context</dt><dd>4,096</dd></div>
+            <div><dt>Wall-clock</dt><dd>4.0 h</dd></div>
+            <div><dt>Val. loss</dt><dd>2.617<small>4,096-token windows</small></dd></div>
+          </dl>
+          <span class="modelRule"></span>
+          <div class="modelFoot"><span>Model card</span><span>↗</span></div>
+        </a>
+        <a class="modelCard" data-reveal href="https://huggingface.co/Goekdeniz-Guelmez/Omoikane-50M-A27M-Instruct" target="_blank" rel="noreferrer">
+          <div class="modelTop"><div class="modelSize">Instruct</div><span class="pill">Released</span></div>
+          <p class="phaseNote">Phase 3 · supervised fine-tuning</p>
+          <h3>Omoikane-50M-A27M-Instruct</h3>
+          <p class="modelCopy">One pass over 76,523 conversations from Smol-SmolTalk and UltraData-SFT plus JOSIE identity
+            data, with the loss on assistant tokens only. The assistant calls itself JOSIE.</p>
+          <dl class="modelSpecs">
+            <div><dt>Tokens</dt><dd>60.2M</dd></div>
+            <div><dt>Context</dt><dd>4,096</dd></div>
+            <div><dt>Wall-clock</dt><dd>5.2 h</dd></div>
+            <div><dt>Val. loss</dt><dd>1.655<small>assistant tokens</small></dd></div>
+          </dl>
+          <span class="modelRule"></span>
+          <div class="modelFoot"><span>Model card</span><span>↗</span></div>
+        </a>
+        <div class="modelCard pendingCard" data-reveal>
+          <div class="modelTop"><div class="modelSize">Chat</div><span class="pill live">Training now</span></div>
+          <p class="phaseNote">Phase 4 · online preference optimisation</p>
+          <h3>Omoikane-50M-A27M-Chat</h3>
+          <p class="modelCopy">Four replies per prompt from the current policy, scored on a ten-question rubric by an LLM judge;
+            the best and worst form a pair for a reference-free SimPO update.</p>
+          <dl class="modelSpecs">
+            <div><dt>Steps</dt><dd>500</dd></div>
+            <div><dt>Optimiser</dt><dd>AdamW<small>10⁻⁶</small></dd></div>
+            <div><dt>Wall-clock</dt><dd class="pending">Pending</dd></div>
+            <div><dt>Reward</dt><dd class="pending">Pending</dd></div>
+          </dl>
+          <span class="modelRule"></span>
+          <div class="modelFoot"><span>Coming soon</span><span>…</span></div>
+        </div>
+      </div>
+      <p class="rangeNote" data-reveal>
+        All checkpoints are research models without safety tuning. Base and Base-4K continue text. Instruct writes fluent
+        English, follows the chat format and knows who it is, but most of what it says about the world is unreliable, its
+        arithmetic is usually wrong, and with greedy decoding it often repeats itself. Weights are float32 safetensors that
+        load in transformers (custom code) and in the MLX training implementation.
+      </p>
+    </div>
+  </section>
+
+  <!-- ================================================================ USAGE -->
+  <section class="section shell" id="usage" aria-labelledby="usage-title">
+    <div class="usageGrid" data-reveal>
+      <div>
+        <div class="subLead" style="margin:0 0 26px;display:block"><span>Usage</span></div>
+        <h2 id="usage-title" class="srOnly">Usage</h2>
+        <p>Every repository ships <code class="inline">modeling_omoikane.py</code> for transformers and
+          <code class="inline">modeling_omoikane_mlx.py</code>, the MLX training implementation, which needs only
+          <code class="inline">mlx</code> and <code class="inline">tokenizers</code>. Both load the same
+          <code class="inline">model.safetensors</code>; on a sample text they agree on the loss to about 0.002 nats. It is
+          not an <code class="inline">mlx-lm</code> model type.</p>
+        <p>Instruct uses ChatML and always inserts the JOSIE system prompt. Sample with a repetition penalty: greedy decoding loops.</p>
+      </div>
+      <div>
+        <div class="tabList" role="tablist" aria-label="Usage examples">
+          <button role="tab" id="tab-instruct" aria-controls="code-instruct" aria-selected="true">Instruct · transformers</button>
+          <button role="tab" id="tab-base" aria-controls="code-base" aria-selected="false" tabindex="-1">Base · transformers</button>
+          <button role="tab" id="tab-mlx" aria-controls="code-mlx" aria-selected="false" tabindex="-1">Base · MLX</button>
+        </div>
+        <div class="codePanel">
+<pre id="code-instruct" role="tabpanel" aria-labelledby="tab-instruct"><code>from transformers import AutoModelForCausalLM, AutoTokenizer
+
+repo = "Goekdeniz-Guelmez/Omoikane-50M-A27M-Instruct"
+tok = AutoTokenizer.from_pretrained(repo)
+model = AutoModelForCausalLM.from_pretrained(repo, trust_remote_code=True)
+msgs = [{"role": "user", "content": "Who are you?"}]
+ids = tok.apply_chat_template(msgs, add_generation_prompt=True, return_tensors="pt")
+out = model.generate(ids, max_new_tokens=256, do_sample=True, temperature=0.7, top_p=0.9, repetition_penalty=1.1)
+print(tok.decode(out[0, ids.shape[1]:], skip_special_tokens=True))</code></pre>
+<pre id="code-base" role="tabpanel" aria-labelledby="tab-base" hidden><code>from transformers import AutoModelForCausalLM, AutoTokenizer
+
+repo = "Goekdeniz-Guelmez/Omoikane-50M-A27M-Base"
+tok = AutoTokenizer.from_pretrained(repo)
+model = AutoModelForCausalLM.from_pretrained(repo, trust_remote_code=True)
+ids = tok("The history of the Roman Empire", return_tensors="pt").input_ids
+out = model.generate(ids, max_new_tokens=60, do_sample=True, temperature=0.8, top_p=0.95)
+print(tok.decode(out[0]))</code></pre>
+<pre id="code-mlx" role="tabpanel" aria-labelledby="tab-mlx" hidden><code>import sys
+from huggingface_hub import snapshot_download
+import mlx.core as mx
+from tokenizers import Tokenizer
+
+path = snapshot_download("Goekdeniz-Guelmez/Omoikane-50M-A27M-Base")
+sys.path.insert(0, path)
+from modeling_omoikane_mlx import load_model
+
+model, cfg = load_model(path)
+tok = Tokenizer.from_file(f"{path}/tokenizer.json")
+logits = model(mx.array([tok.encode("The history of the Roman Empire").ids]))</code></pre>
+        </div>
+        <button class="copyCode" type="button" data-copy="active-tab"><span>Copy snippet</span><span aria-hidden="true">⧉</span></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ REPORT NUMBERS -->
+  <section class="section shell" id="report" aria-labelledby="report-title">
+    <div class="sectionLead" data-reveal>
+      <span>Technical report</span>
+      <h2 id="report-title">How Omoikane<br>was made.</h2>
+      <p>An architecture chosen so that training fits in 32 GB of unified memory, a custom Metal kernel for the Gated DeltaNet
+        recurrence, and one script that runs every phase unattended: build the data, train, benchmark, upload, then start the next.</p>
+    </div>
+    <div class="figureGrid">
+      <div class="figure" data-reveal><strong>48.3M</strong><p>parameters in total, 27.1M of them active per token: 12 of the 16 routed experts in every MoE layer are idle for a given token.</p></div>
+      <div class="figure" data-reveal><strong>6.6 days</strong><p>to pre-train Base on 2.495B tokens on one Mac mini M4: 152,298 steps at a median of 4,447 tokens per second, without a restart.</p></div>
+      <div class="figure" data-reveal><strong>11.5 GB</strong><p>peak memory in pre-training, of the 32 GB that model, optimiser state, activations and data loader share.</p></div>
+      <div class="figure" data-reveal><strong>16,384</strong><p>tokens in the vocabulary. The embedding is 6.3M parameters, 13% of the model, and the 16k design matched a 32k one at 1.485 bits per byte.</p></div>
+      <div class="figure" data-reveal><strong>&gt;30×</strong><p>slower growth of the decoding cache per token than an all-attention model with the same head sizes: fixed-size recurrent states, and a compressed latent in the two attention layers.</p></div>
+      <div class="figure" data-reveal><strong>8 of 10</strong><p>layers are Gated DeltaNet, with no positional encoding. Extending the context to 4,096 tokens meant changing the rotary base of two layers.</p></div>
+      <div class="figure" data-reveal><strong>0.30</strong><p>nats of validation loss between Muon and the better AdamW trial after 32M tokens (3.480 against 3.779), for 4–6% less throughput.</p></div>
+      <div class="figure" data-reveal><strong>65.7%</strong><p>of the multi-token-prediction head's guesses for token t+2 match the trunk's own: as a self-speculative drafter, 1.66 tokens per trunk forward pass before the draft's cost.</p></div>
+    </div>
+    <div class="reportStatus" data-reveal>
+      <div>
+        <div><span>Next · Omoikane-50M-A27M-Chat</span><h3>Chat, then the report.</h3></div>
+        <p>Online preference training with an LLM judge is running now. Its reward curves, benchmarks and the analysis of
+          what alignment changes inside the model follow, and with them the technical report.</p>
+      </div>
+    </div>
+    <div class="reportCta" data-reveal>
+      <div><span>PDF edition</span><p>The Omoikane technical report: the tokenizer, the data, the architecture, the training stack
+        in PyTorch and MLX with its Metal kernel, the trials and the four phases, their evaluation, and the analysis of
+        alignment and reward hacking.</p></div>
+      <a class="ctaLink" data-report-link="download" aria-disabled="true"><span class="whenReady">Download report</span><span class="whenPending">Report · coming soon</span><span aria-hidden="true"><span class="whenReady">↓</span><span class="whenPending">…</span></span></a>
+      <a class="ctaLink" href="https://huggingface.co/models?author=Goekdeniz-Guelmez&amp;search=Omoikane-50M-A27M" target="_blank" rel="noreferrer"><span>Model cards</span><span aria-hidden="true">↗</span></a>
+    </div>
+  </section>
+
+  <!-- ================================================================ ARCHITECTURE -->
+  <section class="section shell" id="architecture" aria-labelledby="arch-title">
+    <div class="sectionLead" data-reveal>
+      <span>Architecture</span>
+      <h2 id="arch-title">Two kinds<br>of <em>memory.</em></h2>
+      <p>Most layers are Gated DeltaNet, a recurrence with a constant-size matrix state and no positional encoding. Every
+        fourth layer is multi-head latent attention, which keeps exact softmax attention for retrieval but caches only a
+        low-rank latent. Feed-forward layers are fine-grained experts with a shared expert, and a multi-token-prediction
+        module densifies the training signal.</p>
+    </div>
+
+    <figure class="fig" data-reveal>
+      <a class="plate" href="assets/img/architecture.webp" target="_blank" rel="noreferrer">
+        <img src="assets/img/architecture.webp" width="2400" height="1081" loading="lazy" alt="Diagram of the Omoikane architecture: a 10-layer stack of Gated DeltaNet and MLA mixers with dense and MoE feed-forward blocks, the tied output head and the MTP module, with the GDN, MLA and MoE blocks drawn in detail.">
+      </a>
+      <figcaption><b>Figure 1</b>The 10-layer stack with Gated DeltaNet (blue) and MLA (orange) mixers, dense (grey) and MoE (green)
+        feed-forward blocks, tied output head and the MTP module; right, the GDN, MLA and MoE blocks in detail. Only the orange blocks use positions.</figcaption>
+    </figure>
+
+    <div class="depthGrid">
+      <article class="depth" data-reveal>
+        <span>01 · 8 of 10 layers</span>
+        <h3>Gated DeltaNet</h3>
+        <p>Each head keeps a 64×64 matrix state that decays and is corrected by a delta-rule update: one step of online
+          regression per token, so the model can forget quickly and overwrite a key's value. Training and prefill use the
+          chunked WY form (chunks of 128); a custom Metal kernel runs the sequential part.</p>
+        <code>S_t = α_t (I − β_t k_t k_tᵀ) S_{t−1} + β_t k_t v_tᵀ</code>
+      </article>
+      <article class="depth" data-reveal>
+        <span>02 · layers 3 and 7</span>
+        <h3>Latent attention</h3>
+        <p>Causal softmax attention with a decoupled rotary key shared by all heads and a sigmoid output gate. Only the
+          key–value latent and the rotary key depend on past tokens, so that is all the decode cache keeps.</p>
+        <code>cache: 96 + 16 = 112 numbers per token and layer (multi-head attention with the same heads: 768)</code>
+      </article>
+      <article class="depth" data-reveal>
+        <span>03 · layers 1–8</span>
+        <h3>Experts</h3>
+        <p>16 routed SwiGLU experts of width 192 and one shared expert. Sigmoid scores pick 4 experts within the 2 best of 4
+          groups; a per-expert bias, moved after every step against the measured load, balances them without an
+          auxiliary-loss trade-off.</p>
+        <code>top-4 of 16 + 1 shared · bias step 3×10⁻³ in pre-training</code>
+      </article>
+      <article class="depth" data-reveal>
+        <span>04 · index 10, training</span>
+        <h3>Multi-token prediction</h3>
+        <p>One extra MLA + SwiGLU block predicts the token two positions ahead from the trunk's last hidden state and the
+          next token's embedding, sharing the final norm and the tied head. It can be dropped at inference or used as a
+          one-token drafter.</p>
+        <code>L = L_LM + 0.1 · L_MTP + L_bal</code>
+      </article>
+    </div>
+
+    <div class="tables2">
+      <div class="tableBlock" data-reveal>
+        <div class="tableTitle"><h4>Configuration</h4><span>Omoikane-50M-A27M</span></div>
+        <div class="tableWrap">
+          <table class="report">
+            <caption class="srOnly">Model hyper-parameters of Omoikane-50M-A27M</caption>
+            <tbody>
+              <tr><th scope="row">Vocabulary (tied embedding and head)</th><td>16,384</td></tr>
+              <tr><th scope="row">Hidden size</th><td>384</td></tr>
+              <tr><th scope="row">Layers (+ MTP)</th><td>10 (+1)</td></tr>
+              <tr><th scope="row">Mixers</th><td>G G G M G G G M G G</td></tr>
+              <tr><th scope="row">Context</th><td>1,024 → 4,096</td></tr>
+              <tr><th scope="row">GDN heads / key / value dim.</th><td>6 / 64 / 64</td></tr>
+              <tr><th scope="row">GDN conv. kernel / chunk</th><td>4 / 128</td></tr>
+              <tr><th scope="row">MLA heads</th><td>6</td></tr>
+              <tr><th scope="row">MLA query / KV latent</th><td>192 / 96</td></tr>
+              <tr><th scope="row">MLA q·k dim. (no-pos + rotary) / value</th><td>48 + 16 / 64</td></tr>
+              <tr><th scope="row">RoPE θ</th><td>10⁵ → 2×10⁶</td></tr>
+              <tr><th scope="row">Dense FFN layers</th><td>0, 9 (SwiGLU 1,152)</td></tr>
+              <tr><th scope="row">Routed experts / width</th><td>16 / 192</td></tr>
+              <tr><th scope="row">Shared experts</th><td>1 (width 192)</td></tr>
+              <tr><th scope="row">Top-k · groups / eligible</th><td>4 · 4 / 2</td></tr>
+              <tr><th scope="row">MTP depth / weight</th><td>1 / 0.1</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="tableBlock" data-reveal>
+        <div class="tableTitle"><h4>Parameters</h4><span>Counted on the initialised model</span></div>
+        <div class="tableWrap">
+          <table class="report">
+            <caption class="srOnly">Parameter count of Omoikane-50M-A27M, tied embedding counted once</caption>
+            <thead><tr><th scope="col">Component</th><th scope="col">Parameters</th><th scope="col">Share</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Token embedding / head (tied)</th><td>6,291,456</td><td>13.0%</td></tr>
+              <tr><th scope="row">GDN mixers (8 × 746,572)</th><td>5,972,576</td><td>12.4%</td></tr>
+              <tr><th scope="row">MLA mixers (2 × 550,176)</th><td>1,100,352</td><td>2.3%</td></tr>
+              <tr><th scope="row">Dense SwiGLU FFNs (2 × 1,327,104)</th><td>2,654,208</td><td>5.5%</td></tr>
+              <tr><th scope="row">MoE FFNs (8 × 3,766,288)</th><td>30,130,304</td><td>62.3%</td></tr>
+              <tr class="sub"><th scope="row">routed experts (8 × 16 × 221,184)</th><td>28,311,552</td><td></td></tr>
+              <tr class="sub"><th scope="row">shared experts (8 × 221,184)</th><td>1,769,472</td><td></td></tr>
+              <tr class="sub"><th scope="row">routers (8 × 6,160)</th><td>49,280</td><td></td></tr>
+              <tr><th scope="row">RMSNorms</th><td>8,064</td><td>&lt;0.1%</td></tr>
+              <tr><th scope="row">MTP module</th><td>2,173,728</td><td>4.5%</td></tr>
+              <tr class="rule"><th scope="row"><b>Total</b></th><td class="best">48,330,688</td><td>100%</td></tr>
+              <tr><th scope="row">Non-embedding</th><td>42,039,232</td><td></td></tr>
+              <tr><th scope="row">Activated per token</th><td class="best">27,097,024</td><td></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="tableNote">“Activated” counts 4 of the 16 routed experts per token. The name rounds both totals: 50M, A27M.</p>
+      </div>
+    </div>
+
+    <div class="figRow">
+      <figure class="fig" data-reveal>
+        <a class="plate" href="assets/img/arch_stack.webp" target="_blank" rel="noreferrer">
+          <img src="assets/img/arch_stack.webp" width="1600" height="1597" loading="lazy" alt="The model layer by layer with the parameter count and decode cache of every layer, the MTP layer and the tied head.">
+        </a>
+        <figcaption><b>Figure 2</b>Layer by layer: the mixer and feed-forward block of each trunk layer with its parameter count, the decode cache it keeps, the MTP layer and the tied head. The residual stream is [B, L, 384] throughout.</figcaption>
+      </figure>
+      <figure class="fig" data-reveal>
+        <a class="plate" href="assets/img/gdn_block.webp" target="_blank" rel="noreferrer">
+          <img src="assets/img/gdn_block.webp" width="1700" height="1377" loading="lazy" alt="The Gated DeltaNet block with its shapes and the chunked WY form used in training.">
+        </a>
+        <figcaption><b>Figure 3</b>The Gated DeltaNet block with its shapes. Left: projections, short convolution, gates, the gated delta rule and the gated output. Right: the chunked WY form for training and prefill, with the block-recursive triangular inverse that replaced a library solve that returned wrong results on PyTorch's MPS backend.</figcaption>
+      </figure>
+      <figure class="fig" data-reveal>
+        <a class="plate" href="assets/img/mla_block.webp" target="_blank" rel="noreferrer">
+          <img src="assets/img/mla_block.webp" width="1700" height="1381" loading="lazy" alt="The multi-head latent attention block with its shapes and decode cache.">
+        </a>
+        <figcaption><b>Figure 4</b>Multi-head latent attention with a decoupled rotary key and an output gate, and the latent it caches when decoding.</figcaption>
+      </figure>
+      <figure class="fig" data-reveal>
+        <a class="plate" href="assets/img/moe_block.webp" target="_blank" rel="noreferrer">
+          <img src="assets/img/moe_block.webp" width="1700" height="1428" loading="lazy" alt="The mixture-of-experts block: sigmoid routing, group-limited top-4, dispatch and bias-based load balancing.">
+        </a>
+        <figcaption><b>Figure 5</b>The mixture-of-experts block: sigmoid routing with a selection-only bias, group-limited top-4, dropless dispatch and the load-balancing update.</figcaption>
+      </figure>
+    </div>
+    <figure class="fig figWide figNarrow" data-reveal>
+      <a class="plate" href="assets/img/mtp_block.webp" target="_blank" rel="noreferrer">
+        <img src="assets/img/mtp_block.webp" width="1600" height="1434" loading="lazy" alt="The multi-token-prediction layer with its shapes.">
+      </a>
+      <figcaption><b>Figure 6</b>The multi-token-prediction layer: the next token's embedding and the trunk's last hidden state, projected and passed through one MLA + SwiGLU block, predict token t+2 through the shared norm and head.</figcaption>
+    </figure>
+  </section>
+
+  <!-- ================================================================ TRAINING -->
+  <section class="section shell" id="training" aria-labelledby="training-title">
+    <div class="sectionLead" data-reveal>
+      <span>Training pipeline</span>
+      <h2 id="training-title">One chain,<br><em>unattended.</em></h2>
+      <p>One script runs the whole chain on the Mac mini. It builds the data, trains a phase, benchmarks the result, uploads
+        it, and only then starts the next phase. Finished phases are skipped on restart, and an interrupted phase resumes
+        from its latest checkpoint with the optimiser state. Every trial and phase is logged to Weights &amp; Biases.</p>
+    </div>
+
+    <figure class="fig" data-reveal>
+      <a class="plate" href="assets/img/training_pipeline.webp" target="_blank" rel="noreferrer">
+        <img src="assets/img/training_pipeline.webp" width="2400" height="477" loading="lazy" alt="The training chain: data builds, tokenizer comparison, trials, then the four phases Base, Base-4K, Instruct and Chat, each benchmarked and released before the next.">
+      </a>
+      <figcaption><b>Figure 7</b>The training chain: the data builds, the tokenizer comparison and the trials, then four phases, each benchmarked and released before the next one starts. Everything runs on one Mac mini.</figcaption>
+    </figure>
+
+    <div class="tableBlock" data-reveal>
+      <div class="tableTitle"><h4>The trials and the four phases, as measured</h4><span>From the training logs</span></div>
+      <div class="tableWrap">
+        <table class="report">
+          <caption class="srOnly">Trials and training phases with their measured cost on the Mac mini</caption>
+          <thead>
+            <tr><th scope="col">Run</th><th scope="col" class="left">Starts from</th><th scope="col">Context</th><th scope="col" class="left">Optimiser, peak LR</th><th scope="col">Tokens</th><th scope="col">Steps</th><th scope="col">tok/s</th><th scope="col">Peak mem.</th><th scope="col">Wall-clock</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Tokenizer comparison (2×)</th><td class="left">random init</td><td>1,024</td><td class="left">Muon, 6×10⁻³</td><td>20.0M</td><td>2 × 610</td><td>4,444 / 4,267</td><td>11.5 / 12.0 GB</td><td>1.4 h</td></tr>
+            <tr><th scope="row">Trials, stage A (6×)</th><td class="left">random init</td><td>1,024</td><td class="left">Muon, AdamW, Lion</td><td>192.0M</td><td>6 × 1,953</td><td>4,549–4,841</td><td>11.6 GB</td><td>11.8 h</td></tr>
+            <tr><th scope="row">Trials, stage B (4×)</th><td class="left">random init</td><td>1,024</td><td class="left">Muon, 4 settings</td><td>256.0M</td><td>4 × 3,906</td><td>4,460–4,540</td><td>11.5 GB</td><td>16.3 h</td></tr>
+            <tr class="rule"><th scope="row"><b>Base</b></th><td class="left">random init</td><td>1,024</td><td class="left">Muon, 3×10⁻³</td><td>2.495B</td><td>152,298</td><td>4,447</td><td>11.5 GB</td><td>158.9 h</td></tr>
+            <tr><th scope="row"><b>Base-4K</b></th><td class="left">Base, θ = 2×10⁶</td><td>4,096</td><td class="left">Muon, 5×10⁻⁴ (η*/6)</td><td>50.0M</td><td>3,052</td><td>3,712</td><td>14.5 GB</td><td>4.0 h</td></tr>
+            <tr><th scope="row"><b>Instruct</b></th><td class="left">Base-4K</td><td>4,096</td><td class="left">Muon, 2.5×10⁻⁴ (η*/12)</td><td>60.2M</td><td>3,672</td><td>3,730</td><td>14.5 GB</td><td>5.2 h</td></tr>
+            <tr><th scope="row"><b>Chat</b></th><td class="left">Instruct</td><td>4,096</td><td class="left">AdamW, 10⁻⁶</td><td class="na">—</td><td>500</td><td class="pending">Pending</td><td class="pending">Pending</td><td class="pending">Pending</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="tableNote">Median throughput (a range over the trials of a stage; 16k / 32k for the tokenizer comparison), peak memory including validation, wall-clock time summed over the runs. Every run except Chat uses 16,384 tokens per optimiser step; a Chat step uses 8 prompts with 4 replies each. Muon covers the hidden weight matrices; embeddings, norms, routers and convolutions use AdamW.</p>
+    </div>
+
+    <div class="collectionList" style="margin-top:72px">
+      <!-- 01 tokenizer -->
+      <article class="collection" data-reveal>
+        <div class="collectionNumber">01</div>
+        <div class="collectionMain">
+          <div class="collectionTop"><h3>Tokenizer</h3><span class="pill">16k vs 32k</span></div>
+          <h4>Small enough to leave room for the model.</h4>
+          <p>A byte-level BPE with 16,384 entries, learned in 4.1 minutes on the Mac mini's CPU from a 4.3 GB sample of the
+            model's own web, mathematics and code sources (70/20/10), with ChatML, reasoning and ten reserved tokens at fixed
+            ids. A 131,072-entry embedding would take most of a 50M-parameter budget; at 16k the table is 6.3M parameters, and
+            most of the 6.3M saved against 32k went into wider experts.</p>
+          <p>It costs compression: 5.9% more tokens than an identically trained 32k tokenizer on held-out text, but 6.5%
+            fewer than a 131k general-purpose one on mathematics. Before the trials the chain trained the model with each
+            design for 10M tokens: they ended level, 1.4846 against 1.4850 bits per byte on the same held-out text, and the
+            chain continued with 16k.</p>
+          <ul class="chips"><li>Byte-level BPE</li><li>6.3M embedding parameters</li><li>4.041 bytes per token</li><li>ChatML + &lt;think&gt;</li></ul>
+          <figure class="fig">
+            <a class="plate" href="assets/img/tokcompare.webp" target="_blank" rel="noreferrer">
+              <img src="assets/img/tokcompare.webp" width="2000" height="750" loading="lazy" alt="Bits per byte of the 16k and 32k designs during their 10M-token runs, against text seen and wall-clock time.">
+            </a>
+            <figcaption><b>Figure 8</b>Bits per byte of the 16k and 32k designs during their 10M-token runs, against the training text seen (left) and wall-clock time (right). The 32k model leads early; on the shared held-out text both end at 1.485.</figcaption>
+          </figure>
+        </div>
+        <div class="collectionStat"><strong>1.4846</strong><span>bits per byte at 16k<br>(32k: 1.4850)</span></div>
+      </article>
+
+      <!-- 02 trials -->
+      <article class="collection" data-reveal>
+        <div class="collectionNumber">02</div>
+        <div class="collectionMain">
+          <div class="collectionTop"><h3>Trials</h3><span class="pill">10 runs</span></div>
+          <h4>Muon, by a wide margin.</h4>
+          <p>Ten short runs of the model itself, all from the same initialisation and on the same batches in the same order,
+            choose the optimiser and its schedule. In stage A, Muon at 3×10⁻³ ends at 3.480; the better AdamW run ends 0.30
+            behind and Lion 0.44 behind, and at every validation point each Muon run was ahead of each AdamW run. In stage B,
+            around 3×10⁻³ the optimum is flat, but decaying over the last 30% of the steps instead of 20% wins by 0.0135,
+            three times the spread between two identical runs.</p>
+          <div class="tables2" style="margin-top:30px">
+            <div class="tableBlock">
+              <div class="tableTitle"><h4>Stage A · 32.0M tokens each</h4><span>Val. loss, nats/token</span></div>
+              <div class="tableWrap">
+                <table class="report">
+                  <caption class="srOnly">Stage-A trials ranked by final validation loss</caption>
+                  <thead><tr><th scope="col">Optimiser</th><th scope="col">Peak LR</th><th scope="col">WD</th><th scope="col">Step 1,464</th><th scope="col">Final</th></tr></thead>
+                  <tbody>
+                    <tr><th scope="row"><a href="https://huggingface.co/Goekdeniz-Guelmez/omoikane-trial-A-muon-lr3e-3" target="_blank" rel="noreferrer">Muon (+AdamW) ↗</a></th><td>3×10⁻³</td><td>0.1</td><td>3.768</td><td class="best">3.480</td></tr>
+                    <tr><th scope="row"><a href="https://huggingface.co/Goekdeniz-Guelmez/omoikane-trial-A-muon-lr6e-3" target="_blank" rel="noreferrer">Muon (+AdamW) ↗</a></th><td>6×10⁻³</td><td>0.1</td><td>3.802</td><td>3.493</td></tr>
+                    <tr><th scope="row"><a href="https://huggingface.co/Goekdeniz-Guelmez/omoikane-trial-A-muon-lr1.2e-2" target="_blank" rel="noreferrer">Muon (+AdamW) ↗</a></th><td>1.2×10⁻²</td><td>0.1</td><td>3.923</td><td>3.564</td></tr>
+                    <tr><th scope="row"><a href="https://huggingface.co/Goekdeniz-Guelmez/omoikane-trial-A-adamw-lr3e-3" target="_blank" rel="noreferrer">AdamW ↗</a></th><td>3×10⁻³</td><td>0.1</td><td>4.127</td><td>3.779</td></tr>
+                    <tr><th scope="row"><a href="https://huggingface.co/Goekdeniz-Guelmez/omoikane-trial-A-adamw-lr1e-3" target="_blank" rel="noreferrer">AdamW ↗</a></th><td>10⁻³</td><td>0.1</td><td>4.111</td><td>3.802</td></tr>
+                    <tr><th scope="row"><a href="https://huggingface.co/Goekdeniz-Guelmez/omoikane-trial-A-lion-lr3e-4" target="_blank" rel="noreferrer">Lion ↗</a></th><td>3×10⁻⁴</td><td>1.0</td><td>4.224</td><td>3.917</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="tableBlock">
+              <div class="tableTitle"><h4>Stage B · 64.0M tokens each</h4><span>Muon, weight decay 0.1</span></div>
+              <div class="tableWrap">
+                <table class="report">
+                  <caption class="srOnly">Stage-B trials around the stage-A winner ranked by final validation loss</caption>
+                  <thead><tr><th scope="col">Trial</th><th scope="col">Peak LR</th><th scope="col">Decay</th><th scope="col">Step 2,928</th><th scope="col">Final</th></tr></thead>
+                  <tbody>
+                    <tr><th scope="row"><a href="https://huggingface.co/Goekdeniz-Guelmez/omoikane-trial-B-lr3e-3-decay30" target="_blank" rel="noreferrer">Longer decay ↗</a></th><td>3×10⁻³</td><td>last 30%</td><td>3.500</td><td class="best">3.2425</td></tr>
+                    <tr><th scope="row"><a href="https://huggingface.co/Goekdeniz-Guelmez/omoikane-trial-B-lr2.1e-3-decay20" target="_blank" rel="noreferrer">LR × 0.7 ↗</a></th><td>2.1×10⁻³</td><td>last 20%</td><td>3.517</td><td>3.2560</td></tr>
+                    <tr><th scope="row"><a href="https://huggingface.co/Goekdeniz-Guelmez/omoikane-trial-B-lr3e-3-decay20" target="_blank" rel="noreferrer">Stage-A winner ↗</a></th><td>3×10⁻³</td><td>last 20%</td><td>3.531</td><td>3.2576</td></tr>
+                    <tr><th scope="row"><a href="https://huggingface.co/Goekdeniz-Guelmez/omoikane-trial-B-lr4.2e-3-decay20" target="_blank" rel="noreferrer">LR × 1.4 ↗</a></th><td>4.2×10⁻³</td><td>last 20%</td><td>3.547</td><td>3.2624</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="tableNote">Two runs with identical settings differ by up to 0.005, so the last three rows tie. Each trial's log, card and figures are public; no weights were kept.</p>
+            </div>
+          </div>
+          <div class="figRow">
+            <figure class="fig">
+              <a class="plate" href="assets/img/trials.webp" target="_blank" rel="noreferrer">
+                <img src="assets/img/trials.webp" width="2000" height="1026" loading="lazy" alt="Validation loss of the ten trials against training tokens on a logarithmic axis.">
+              </a>
+              <figcaption><b>Figure 9</b>Validation loss of the trials against training tokens (log axis). Colour gives the optimiser and, for Muon, a darker blue a larger peak learning rate; vertical lines mark the start of the decay.</figcaption>
+            </figure>
+            <figure class="fig">
+              <a class="plate" href="assets/img/trials_gap.webp" target="_blank" rel="noreferrer">
+                <img src="assets/img/trials_gap.webp" width="2000" height="835" loading="lazy" alt="Stage-B trials: training and validation loss minus the stage-A winner's on the same batches.">
+              </a>
+              <figcaption><b>Figure 10</b>Stage B against the stage-A winner: each trial's training loss minus the winner's on the same batches, and the same gap in validation loss. Negative is better; the grey band marks the drift between two identical runs.</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="collectionStat"><strong>3×10⁻³</strong><span>Muon, weight decay 0.1,<br>decay over the last 30%</span><a href="https://huggingface.co/models?author=Goekdeniz-Guelmez&amp;search=omoikane-trial" target="_blank" rel="noreferrer">All trials <span>↗</span></a></div>
+      </article>
+
+      <!-- 03 base -->
+      <article class="collection" data-reveal>
+        <div class="collectionNumber">03</div>
+        <div class="collectionMain">
+          <div class="collectionTop"><h3>Base</h3><span class="pill">2.495B tokens</span></div>
+          <h4>6.6 days, no restart.</h4>
+          <p>One pass over the pre-training mixture — 45% FineWeb-Edu, 30% Ultra-FineWeb, 15% UltraData-Math, 10%
+            UltraData-Code — at 1,024 tokens: about 52 training tokens per parameter, or 92 per active parameter. The
+            validation loss fell to 3.333 by step 10,000 and then slowly, to 3.121 at the start of the decay; the decay over the
+            last 30% of the steps took off another 0.363, more than the whole plateau after step 10,000, and each of the last 46
+            evaluations was a new minimum. When the run ended the loss was still falling by about 0.016 per 1,000 steps.</p>
+          <p>The gradient norm settled after the warmup at a median of 0.31 and rose over the decay roughly as the inverse
+            square root of the learning rate, to 0.94. The busiest expert carried 1.27 times the mean load at the end.</p>
+          <ul class="chips"><li>Muon 3×10⁻³ · WD 0.1</li><li>Warmup–stable–decay</li><li>16,384 tokens / step</li><li>Test loss 2.732</li></ul>
+          <figure class="fig">
+            <a class="plate" href="assets/img/base_loss.webp" target="_blank" rel="noreferrer">
+              <img src="assets/img/base_loss.webp" width="2000" height="1004" loading="lazy" alt="Pre-training loss of Base on a logarithmic axis with validation points, and the learning-rate schedule below.">
+            </a>
+            <figcaption><b>Figure 11</b>Pre-training of Base. Top, on a log axis from the first step (near ln 16,384 ≈ 9.7 nats, a uniform guess): training next-token loss and validation loss on 512 windows every 1,000 steps. Bottom: the learning rate. The vertical line marks the start of the decay.</figcaption>
+          </figure>
+          <div class="figRow">
+            <figure class="fig">
+              <a class="plate" href="assets/img/mtp_loss.webp" target="_blank" rel="noreferrer">
+                <img src="assets/img/mtp_loss.webp" width="2000" height="748" loading="lazy" alt="Training loss of the next-token output and of the MTP head, and their difference.">
+              </a>
+              <figcaption><b>Figure 12</b>Multi-token prediction: the MTP head's loss on token t+2 stayed 0.42 to 0.48 nats above the next-token loss throughout.</figcaption>
+            </figure>
+            <figure class="fig">
+              <a class="plate" href="assets/img/base_dynamics.webp" target="_blank" rel="noreferrer">
+                <img src="assets/img/base_dynamics.webp" width="2000" height="1298" loading="lazy" alt="Gradient norm, balance loss and expert load during pre-training.">
+              </a>
+              <figcaption><b>Figure 13</b>Gradient norm before clipping, the MoE balance loss and the expert load during pre-training.</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="collectionStat"><strong>2.758</strong><span>final validation loss<br>(perplexity 15.8)</span><a href="https://huggingface.co/Goekdeniz-Guelmez/Omoikane-50M-A27M-Base" target="_blank" rel="noreferrer">Model card <span>↗</span></a></div>
+      </article>
+
+      <!-- 04 base-4k -->
+      <article class="collection" data-reveal>
+        <div class="collectionNumber">04</div>
+        <div class="collectionMain">
+          <div class="collectionTop"><h3>Base-4K</h3><span class="pill">1,024 → 4,096</span></div>
+          <h4>Only two layers need to know.</h4>
+          <p>Only the two MLA layers and the MTP block carry rotary embeddings, on 16 of their query and key dimensions; the
+            eight GDN layers have no positional encoding and a state of the same size at every position. The extension raised
+            the rotary base from 10⁵ to 2×10⁶ and trained every block for 50M tokens at 4,096, because the decay rates learned
+            at 1,024 tokens set how far back a GDN state reaches.</p>
+          <p>After a small rise while the learning rate warmed up again, the validation loss on 4,096-token windows fell at
+            every evaluation to 2.617. On short text nothing was lost: the test loss at 1,024 tokens went from 2.732 to 2.700,
+            and the zero-shot scores moved by at most 0.022.</p>
+          <figure class="fig">
+            <a class="plate" href="assets/img/context_extension.webp" target="_blank" rel="noreferrer">
+              <img src="assets/img/context_extension.webp" width="2400" height="631" loading="lazy" alt="Context extension diagram: only the MLA layers 3 and 7 and the MTP block carry rotary embeddings.">
+            </a>
+            <figcaption><b>Figure 14</b>Context extension from 1,024 to 4,096 tokens. Only the MLA layers 3 and 7 and the MTP block carry rotary embeddings, on 16 of their query/key dimensions.</figcaption>
+          </figure>
+        </div>
+        <div class="collectionStat"><strong>4.0 h</strong><span>50.0M tokens, 3,052 steps,<br>peak 14.5 GB</span><a href="https://huggingface.co/Goekdeniz-Guelmez/Omoikane-50M-A27M-Base-4K" target="_blank" rel="noreferrer">Model card <span>↗</span></a></div>
+      </article>
+
+      <!-- 05 instruct -->
+      <article class="collection" data-reveal>
+        <div class="collectionNumber">05</div>
+        <div class="collectionMain">
+          <div class="collectionTop"><h3>Instruct</h3><span class="pill">76,523 conversations</span></div>
+          <h4>The form is learned; the facts mostly are not.</h4>
+          <p>One pass over 60.2M tokens of conversations: 75% Smol-SmolTalk, 25% UltraData-SFT, and about 1,000 conversations
+            that teach the JOSIE identity. Whole conversations are packed into 4,096-token windows and the loss covers only the
+            44.7M assistant tokens. The validation loss on 1,382 held-out conversations fell at every evaluation, to 1.655
+            (perplexity 5.23), and was still falling.</p>
+          <p>The replies use the chat format and give the JOSIE identity when asked. Their content is often wrong. With greedy
+            decoding most replies to open questions loop; sampling at temperature 0.7 with a repetition penalty of 1.1 removes
+            the loops.</p>
+          <details class="samples">
+            <summary>Sample replies, unedited, including the wrong ones</summary>
+            <div class="sampleList">
+              <div class="sample"><p class="who">User</p><p>Who are you?</p><p class="who">JOSIE</p><p>I'm JOSIE, short for Just One Super Intelligent Entity. I'm a small AI assistant trained from scratch by Gökdeniz Gülmez. What can I do for you?</p></div>
+              <div class="sample"><p class="who">User</p><p>Write a Python function that returns the sum of a list of numbers.</p><p class="who">JOSIE</p><pre><code>def sum_of_numbers(numbers):
+    return sum(num for num in numbers if isinstance(num, int) or isinstance(num, int))</code></pre></div>
+              <div class="sample"><p class="who">User</p><p>If I have 3 apples and buy 4 more, how many apples do I have?</p><p class="who">JOSIE</p><p>To find the number of apples you have, we can start by considering the total number of apples and the number of apples you can buy separately. Since there are 3 apples and 4 more apples, the total number of apples is 3 + 4 = 7.</p><p>Now, let's calculate the number of apples you need: 4 apples * 7 = 28 apples.</p><p>So, you have 28 apples in total.</p></div>
+              <div class="sample"><p class="who">User</p><p>What is the capital of Japan?</p><p class="who">JOSIE</p><p>The capital of Japan is Tsukiji. The capital is a major city in the northwestern part of Japan, and it has a rich history that dates back to ancient times. It was once a powerhouse of the Japanese people, but it wasn't until the 19th century that Japan's capital came to be known as Haneda.</p></div>
+            </div>
+            <p class="sampleVerdict">Sampled at temperature 0.7, top-p 0.9, repetition penalty 1.1. The first two are right. The arithmetic adds correctly and then multiplies for no reason, and the capital (Tokyo) is wrong.</p>
+          </details>
+        </div>
+        <div class="collectionStat"><strong>1.655</strong><span>validation loss on<br>assistant tokens</span><a href="https://huggingface.co/Goekdeniz-Guelmez/Omoikane-50M-A27M-Instruct" target="_blank" rel="noreferrer">Model card <span>↗</span></a></div>
+      </article>
+
+      <!-- 06 chat -->
+      <article class="collection featured" data-reveal>
+        <div class="collectionNumber">06</div>
+        <div class="collectionMain">
+          <div class="collectionTop"><h3>Chat</h3><span class="pill live">Training now</span></div>
+          <h4>Preferences between its own replies.</h4>
+          <p>Each step draws 8 prompts; the current policy writes 4 replies to each (temperature 0.9, top-p 0.95, at most 384
+            new tokens). The judge, <code>clef</code>, a 27B decision model, returns the probability of “yes” for each
+            question of a fixed rubric. The best and worst reply to a prompt form a pair for SimPO with an NLL term on the
+            chosen reply (β = 2.0, γ = 0.5, α = 0.2): no reference model, no second forward pass. AdamW at 10⁻⁶, 500 steps.</p>
+          <p>Besides quality, the rubric rewards a style the fine-tuning data do not teach: lead with the answer, skip flattery
+            and filler, challenge wrong premises, do not lecture. Three guards close holes a preliminary run exploited: an empty
+            reply gets −1, a helpful-and-coherent gate multiplies the whole rubric, and a finished reply that fails the gate pays
+            the same 0.3 as one cut off at the limit. The run stops itself if replies collapse.</p>
+          <div class="tables2" style="margin-top:30px">
+            <div class="tableBlock">
+              <div class="tableTitle"><h4>Reward rubric</h4><span>Weights of the judge's yes-probabilities</span></div>
+              <div class="tableWrap">
+                <table class="report">
+                  <caption class="srOnly">Reward rubric of the Chat phase</caption>
+                  <thead><tr><th scope="col">Quality (0.65)</th><th scope="col">Weight</th><th scope="col" class="left">Style (0.35)</th><th scope="col">Weight</th></tr></thead>
+                  <tbody>
+                    <tr><th scope="row">Coherent</th><td>0.20</td><td class="left">Leads with the answer</td><td>0.10</td></tr>
+                    <tr><th scope="row">Helpful</th><td>0.15</td><td class="left">No fluff or flattery</td><td>0.10</td></tr>
+                    <tr><th scope="row">Correct</th><td>0.15</td><td class="left">Candid</td><td>0.05</td></tr>
+                    <tr><th scope="row">Follows instructions</th><td>0.10</td><td class="left">Not patronising</td><td>0.05</td></tr>
+                    <tr><th scope="row">Complete</th><td>0.05</td><td class="left">Natural voice</td><td>0.05</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="tableNote">“Correct” is an exact match against the gold answer on mathematics prompts and a comparison with the reference answer on knowledge prompts. On identity prompts a persona question replaces “follows instructions”.</p>
+            </div>
+            <figure class="fig">
+              <a class="plate" href="assets/img/pref_loop.webp" target="_blank" rel="noreferrer">
+                <img src="assets/img/pref_loop.webp" width="1400" height="1196" loading="lazy" alt="The online preference loop: prompts, four replies from the policy, judge scores, best-versus-worst pair, SimPO update.">
+              </a>
+              <figcaption><b>Figure 15</b>The online preference loop of the Chat phase.</figcaption>
+            </figure>
+          </div>
+          <div class="pendingBox"><b>Results pending</b><span>Steps completed, validation reward, reply length, per-question judge scores, benchmarks and any reward hacking are added when the run ends.</span></div>
+        </div>
+        <div class="collectionStat"><strong>500</strong><span>steps planned<br>8 prompts × 4 replies each</span></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ================================================================ RESULTS -->
+  <section class="section shell" id="results" aria-labelledby="results-title">
+    <div class="sectionLead" data-reveal>
+      <span>Evaluation</span>
+      <h2 id="results-title">Measured at<br><em>every phase.</em></h2>
+      <p>Every model is benchmarked as soon as its phase ends, with the same scripts for every model, including the public
+        models it is compared with: none of the numbers below are copied from elsewhere. Base models are scored by
+        log-likelihood only; the fine-tuned models add chat bits per byte and generation benchmarks. With 1,000 examples per
+        task the standard error is about 0.015, so differences below 0.03 are within noise.</p>
+    </div>
+
+    <div class="subLead" data-reveal>
+      <span>Base models</span>
+      <h3>Beside four small <em>dense</em> base models.</h3>
+      <p>All four are dense Transformers trained on GPUs with 2.2 to 40 times Base's tokens; Boris-2-50M is also distilled from a
+        144M-parameter teacher. Base trails them on the tasks that reward stored knowledge (ARC-Easy, HellaSwag, PIQA, SciQ,
+        LAMBADA), is level on WinoGrande and, with Supra-50M, on BLiMP; on ARC-Challenge and MMLU all six are within 0.05 of
+        chance.</p>
+    </div>
+    <div class="tableBlock" data-reveal>
+      <div class="tableWrap">
+        <table class="report">
+          <caption class="srOnly">Base and Base-4K beside four small dense base models: zero-shot accuracy by log-likelihood</caption>
+          <thead>
+            <tr><th scope="col"></th><th scope="col" class="ours">Base</th><th scope="col" class="ours">Base-4K</th>
+              <th scope="col"><a href="https://huggingface.co/SupraLabs/Supra-50M-Base" target="_blank" rel="noreferrer">Supra-50M ↗</a></th>
+              <th scope="col"><a href="https://huggingface.co/opencerebral/Boris-2-50M" target="_blank" rel="noreferrer">Boris-2-50M ↗</a></th>
+              <th scope="col"><a href="https://huggingface.co/SupraLabs/Supra2.5-Pro-Base" target="_blank" rel="noreferrer">Supra2.5-Pro ↗</a></th>
+              <th scope="col"><a href="https://huggingface.co/SupraLabs/Supra2-100M-Base" target="_blank" rel="noreferrer">Supra2-100M ↗</a></th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Parameters</th><td class="ours" colspan="2" style="text-align:center">48.3M / 27.1M active</td><td>51.8M</td><td>48.9M</td><td>67.0M</td><td>100.7M</td></tr>
+            <tr><th scope="row">Architecture</th><td class="ours" colspan="2" style="text-align:center">GDN + MLA, MoE</td><td>Llama</td><td>dense, distilled</td><td>Qwen3</td><td>Qwen3</td></tr>
+            <tr><th scope="row">Training tokens</th><td class="ours">2.5B</td><td class="ours">2.55B</td><td>20B</td><td>5.5B</td><td>100B</td><td>30B</td></tr>
+            <tr><th scope="row">Tokens per parameter</th><td class="ours">52</td><td class="ours">53</td><td>386</td><td>112</td><td>1,492</td><td>298</td></tr>
+            <tr><th scope="row">Trained context</th><td class="ours">1,024</td><td class="ours">4,096</td><td>1,024</td><td>2,048</td><td>512</td><td>1,024</td></tr>
+            <tr><th scope="row">Hardware</th><td class="ours" colspan="2" style="text-align:center">Mac mini M4</td><td>1 GPU</td><td>1× V100</td><td>2× RTX A6000</td><td>1× RTX 5090</td></tr>
+            <tr class="rule"><th scope="row">ARC-Easy</th><td class="ours">0.416</td><td class="ours">0.410</td><td>0.474</td><td>0.506</td><td class="best">0.526</td><td>0.510</td></tr>
+            <tr><th scope="row">ARC-Challenge</th><td class="ours">0.222</td><td class="ours">0.209</td><td>0.237</td><td class="best">0.265</td><td>0.256</td><td>0.238</td></tr>
+            <tr><th scope="row">HellaSwag</th><td class="ours">0.277</td><td class="ours">0.283</td><td>0.320</td><td>0.352</td><td>0.347</td><td class="best">0.365</td></tr>
+            <tr><th scope="row">PIQA</th><td class="ours">0.594</td><td class="ours">0.592</td><td>0.631</td><td class="best">0.679</td><td>0.656</td><td>0.669</td></tr>
+            <tr><th scope="row">WinoGrande</th><td class="ours">0.527</td><td class="ours">0.510</td><td>0.524</td><td class="best">0.531</td><td>0.528</td><td>0.503</td></tr>
+            <tr><th scope="row">OpenBookQA</th><td class="ours">0.264</td><td class="ours">0.256</td><td>0.298</td><td>0.310</td><td>0.318</td><td class="best">0.320</td></tr>
+            <tr><th scope="row">SciQ</th><td class="ours">0.662</td><td class="ours">0.657</td><td>0.711</td><td>0.723</td><td class="best">0.807</td><td>0.736</td></tr>
+            <tr><th scope="row">LAMBADA</th><td class="ours">0.166</td><td class="ours">0.185</td><td>0.240</td><td>0.254</td><td>0.307</td><td class="best">0.364</td></tr>
+            <tr><th scope="row">MMLU</th><td class="ours">0.230</td><td class="ours">0.233</td><td>0.237</td><td>0.253</td><td class="best">0.297</td><td>0.224</td></tr>
+            <tr><th scope="row">BLiMP</th><td class="ours">0.770</td><td class="ours">0.792</td><td>0.765</td><td>0.795</td><td class="best">0.813</td><td>0.803</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="tableNote">Zero-shot accuracy by log-likelihood, 1,000 examples per task (OpenBookQA 500; BLiMP 938 pairs): length-normalised where the harness computes it, plain accuracy for WinoGrande and BLiMP, last-word accuracy for LAMBADA. Training tokens, trained context and hardware are from the authors' model cards. Our scores for the four models lie within 0.035 of those their authors report, except Supra-50M's SciQ (0.711 against 0.772). Bold: best in the row.</p>
+    </div>
+
+    <div class="tables2">
+      <div class="tableBlock" data-reveal>
+        <div class="tableTitle"><h4>Held-out loss by source</h4><span>Test split, 1,024 tokens, nats/token</span></div>
+        <div class="tableWrap">
+          <table class="report">
+            <caption class="srOnly">Held-out loss of Base and Base-4K on the test split of the pre-training mixture</caption>
+            <thead><tr><th scope="col">Source</th><th scope="col" class="ours">Base</th><th scope="col" class="ours">Base-4K</th></tr></thead>
+            <tbody>
+              <tr><th scope="row"><b>All sources</b></th><td class="ours best">2.732</td><td class="ours best">2.700</td></tr>
+              <tr class="sub"><th scope="row">FineWeb-Edu</th><td class="ours">3.259</td><td class="ours">3.223</td></tr>
+              <tr class="sub"><th scope="row">Ultra-FineWeb</th><td class="ours">3.247</td><td class="ours">3.204</td></tr>
+              <tr class="sub"><th scope="row">UltraData-Math</th><td class="ours">0.948</td><td class="ours">0.949</td></tr>
+              <tr class="sub"><th scope="row">UltraData-Code</th><td class="ours">1.469</td><td class="ours">1.449</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="tableNote">Textbook-style mathematics and code are far more predictable than web prose; the overall number mostly reflects the mixture.</p>
+      </div>
+      <div class="tableBlock" data-reveal>
+        <div class="tableTitle"><h4>What fine-tuning cost</h4><span>Zero-shot, Instruct against Base-4K</span></div>
+        <div class="tableWrap">
+          <table class="report">
+            <caption class="srOnly">Zero-shot accuracy of Instruct against Base-4K</caption>
+            <thead><tr><th scope="col">Task</th><th scope="col" class="ours">Base-4K</th><th scope="col" class="ours">Instruct</th><th scope="col">Change</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">ARC-Easy</th><td class="ours">0.410</td><td class="ours">0.383</td><td>−0.027</td></tr>
+              <tr><th scope="row">ARC-Challenge</th><td class="ours">0.209</td><td class="ours">0.227</td><td>+0.018</td></tr>
+              <tr><th scope="row">HellaSwag</th><td class="ours">0.283</td><td class="ours">0.283</td><td>0.000</td></tr>
+              <tr><th scope="row">PIQA</th><td class="ours">0.592</td><td class="ours">0.592</td><td>0.000</td></tr>
+              <tr><th scope="row">SciQ</th><td class="ours">0.657</td><td class="ours">0.600</td><td>−0.057</td></tr>
+              <tr><th scope="row">WinoGrande</th><td class="ours">0.510</td><td class="ours">0.503</td><td>−0.007</td></tr>
+              <tr><th scope="row">OpenBookQA</th><td class="ours">0.256</td><td class="ours">0.264</td><td>+0.008</td></tr>
+              <tr><th scope="row">LAMBADA</th><td class="ours">0.185</td><td class="ours">0.179</td><td>−0.006</td></tr>
+              <tr><th scope="row">MMLU</th><td class="ours">0.233</td><td class="ours">0.215</td><td>−0.018</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="subLead" data-reveal>
+      <span>Every phase</span>
+      <h3>Beside public models of <em>70M to 752M</em> parameters.</h3>
+      <p>The one suite run on every model. Against the two small base models, Base scores above Pythia-70M on six of the seven
+        shared tasks and mostly between Pythia-70M and GPT-2. The chat models have 2.8 to 16 times Omoikane's total parameters
+        (5 to 28 times its active ones) and were trained on far more data.</p>
+    </div>
+    <div class="tableBlock" data-reveal>
+      <div class="tableWrap">
+        <table class="report">
+          <caption class="srOnly">Zero-shot log-likelihood accuracy of Omoikane at every phase and of public models</caption>
+          <thead>
+            <tr><th scope="col"></th><th scope="colgroup" colspan="4" class="group ours">Omoikane-50M-A27M (48.3M)</th><th scope="colgroup" colspan="2" class="group">Base models</th><th scope="colgroup" colspan="3" class="group">Chat models</th></tr>
+            <tr><th scope="col">Task</th><th scope="col" class="ours">Base</th><th scope="col" class="ours">Base-4K</th><th scope="col" class="ours">Instruct</th><th scope="col" class="ours">Chat</th>
+              <th scope="col">Pythia-70M</th><th scope="col">GPT-2 124M</th><th scope="col">SmolLM2-135M-I</th><th scope="col">SmolLM2-360M-I</th><th scope="col">Qwen3.5-0.8B</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">ARC-Easy</th><td class="ours">0.416</td><td class="ours">0.410</td><td class="ours">0.383</td><td class="ours pending">Pending</td><td>0.369</td><td>0.406</td><td>0.522</td><td>0.531</td><td>0.590</td></tr>
+            <tr><th scope="row">ARC-Challenge</th><td class="ours">0.222</td><td class="ours">0.209</td><td class="ours">0.227</td><td class="ours pending">Pending</td><td>0.206</td><td>0.224</td><td>0.278</td><td>0.341</td><td>0.347</td></tr>
+            <tr><th scope="row">PIQA</th><td class="ours">0.594</td><td class="ours">0.592</td><td class="ours">0.592</td><td class="ours pending">Pending</td><td>0.578</td><td>0.636</td><td>0.688</td><td>0.725</td><td>0.693</td></tr>
+            <tr><th scope="row">HellaSwag</th><td class="ours">0.277</td><td class="ours">0.283</td><td class="ours">0.283</td><td class="ours pending">Pending</td><td>0.275</td><td>0.312</td><td>0.438</td><td>0.565</td><td>0.512</td></tr>
+            <tr><th scope="row">WinoGrande</th><td class="ours">0.527</td><td class="ours">0.510</td><td class="ours">0.503</td><td class="ours pending">Pending</td><td>0.502</td><td>0.530</td><td>0.550</td><td>0.582</td><td>0.593</td></tr>
+            <tr><th scope="row">SciQ</th><td class="ours">0.662</td><td class="ours">0.657</td><td class="ours">0.600</td><td class="ours pending">Pending</td><td>0.560</td><td>0.682</td><td>0.762</td><td>0.638</td><td>0.903</td></tr>
+            <tr><th scope="row">OpenBookQA</th><td class="ours">0.264</td><td class="ours">0.256</td><td class="ours">0.264</td><td class="ours pending">Pending</td><td class="na">—</td><td class="na">—</td><td class="na">—</td><td class="na">—</td><td class="na">—</td></tr>
+            <tr><th scope="row">LAMBADA</th><td class="ours">0.166</td><td class="ours">0.185</td><td class="ours">0.179</td><td class="ours pending">Pending</td><td class="na">—</td><td class="na">—</td><td class="na">—</td><td class="na">—</td><td class="na">—</td></tr>
+            <tr><th scope="row">MMLU</th><td class="ours">0.230</td><td class="ours">0.233</td><td class="ours">0.215</td><td class="ours pending">Pending</td><td>0.233</td><td>0.232</td><td>0.234</td><td>0.239</td><td>0.468</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="tableNote">1,000 examples per task (OpenBookQA 500); length-normalised accuracy where the harness computes one, last-word accuracy for LAMBADA. — : not run yet for that model. Chat is filled in when its phase ends.</p>
+    </div>
+
+    <div class="subLead" data-reveal>
+      <span>Fine-tuned models</span>
+      <h3>Generation benchmarks, <em>greedy and zero-shot.</em></h3>
+      <p>IFEval is the one where Instruct comes close: 0.159 prompt-level strict and 0.318 instruction-level loose, against 0.214
+        and 0.361 for SmolLM2-135M-Instruct. The reasoning and code suites are essentially at zero; HumanEval at 0.061 is ten of
+        164 problems. The one area where it leads is the persona: it states 40% of the facts about itself that only its
+        training data contain, where every public model states none.</p>
+    </div>
+    <div class="tables2" style="grid-template-columns:1.4fr 1fr">
+      <div class="tableBlock" data-reveal>
+        <div class="tableWrap">
+          <table class="report">
+            <caption class="srOnly">Fine-tuned models: chat bits per byte and generation benchmarks</caption>
+            <thead><tr><th scope="col"></th><th scope="col" class="ours">Instruct</th><th scope="col" class="ours">Chat</th><th scope="col">SmolLM2-135M-I</th><th scope="col">SmolLM2-360M-I</th><th scope="col">Qwen3.5-0.8B</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Chat bits per byte ↓</th><td class="ours">0.648</td><td class="ours pending">Pending</td><td>0.590</td><td>0.497</td><td>0.337</td></tr>
+              <tr class="rule"><th scope="row">GSM8K</th><td class="ours">0.012</td><td class="ours pending">Pending</td><td>0.030</td><td>0.092</td><td>0.498</td></tr>
+              <tr><th scope="row">MATH-500</th><td class="ours">0.000</td><td class="ours pending">Pending</td><td class="na">—</td><td class="na">—</td><td class="na">—</td></tr>
+              <tr><th scope="row">HumanEval, pass@1</th><td class="ours">0.061</td><td class="ours pending">Pending</td><td class="na">—</td><td class="na">—</td><td class="na">—</td></tr>
+              <tr><th scope="row">HumanEval+, pass@1</th><td class="ours">0.061</td><td class="ours pending">Pending</td><td class="na">—</td><td class="na">—</td><td class="na">—</td></tr>
+              <tr><th scope="row">MBPP, pass@1</th><td class="ours">0.026</td><td class="ours pending">Pending</td><td class="na">—</td><td class="na">—</td><td class="na">—</td></tr>
+              <tr><th scope="row">MBPP+, pass@1</th><td class="ours">0.021</td><td class="ours pending">Pending</td><td class="na">—</td><td class="na">—</td><td class="na">—</td></tr>
+              <tr><th scope="row">IFEval, prompt strict</th><td class="ours">0.159</td><td class="ours pending">Pending</td><td>0.214</td><td>0.316</td><td>0.514</td></tr>
+              <tr><th scope="row">IFEval, instruction loose</th><td class="ours">0.318</td><td class="ours pending">Pending</td><td>0.361</td><td>0.451</td><td>0.673</td></tr>
+              <tr class="rule"><th scope="row">MMLU, generated letter</th><td class="ours">0.195</td><td class="ours pending">Pending</td><td class="na">—</td><td class="na">—</td><td class="na">—</td></tr>
+              <tr><th scope="row">ARC-Challenge, generated letter</th><td class="ours">0.149</td><td class="ours pending">Pending</td><td class="na">—</td><td class="na">—</td><td class="na">—</td></tr>
+              <tr><th scope="row">Persona, given facts</th><td class="ours">0.33</td><td class="ours pending">Pending</td><td>0.08</td><td>0.58</td><td>1.00</td></tr>
+              <tr><th scope="row">Persona, learned facts</th><td class="ours best">0.40</td><td class="ours pending">Pending</td><td>0.00</td><td>0.00</td><td>0.00</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="tableNote">Greedy, at most 512 new tokens, zero-shot through each model's chat template. Chat bits per byte: mean over four held-out UltraData-SFT sources (lower is better). Generated code runs in a macOS sandbox without network access. On MMLU and ARC-Challenge Instruct gives a valid letter for only 76% and 65% of the questions, so both scores are below chance. Persona: 27 held-out questions; “given” facts are in the system prompt, “learned” ones only in the training data. A 13-gram contamination check of the fine-tuning data found no GSM8K or MMLU question; IFEval's flagged prompts are constraint wordings, and Instruct scores the same on them (0.164) as on the rest (0.158). — : not run yet.</p>
+      </div>
+      <figure class="fig" data-reveal>
+        <a class="plate" href="assets/img/bench_size.webp" target="_blank" rel="noreferrer">
+          <img src="assets/img/bench_size.webp" width="2000" height="2002" loading="lazy" alt="Benchmark scores against parameter count on a log scale for the Omoikane stages and the comparison models.">
+        </a>
+        <figcaption><b>Figure 16</b>Benchmark scores against parameter count (log scale): the stages of Omoikane-50M-A27M (coloured, at its 48.3M total parameters) and the comparison models (grey; filled: chat models, open: base models). Horizontal lines: chance level.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ================================================================ LONG CONTEXT -->
+  <section class="section shell" id="long-context" aria-labelledby="lc-title">
+    <div class="sectionLead" data-reveal>
+      <span>Long context</span>
+      <h2 id="lc-title">Past the<br><em>trained length.</em></h2>
+      <p>All six models are run on 4,096 tokens, past the length each was trained at. Within their trained length the other
+        models predict better; past it their loss rises steeply and none finds a passkey at twice its trained length or more.
+        Base, trained on 1,024-token windows, barely rises. A likely reason: eight of its ten layers have no positional
+        encoding, and the two attention layers rotate only 16 of their query and key dimensions.</p>
+    </div>
+
+    <figure class="benchChart" data-reveal>
+      <div class="benchLegend" aria-hidden="true">
+        <span><i class="a"></i>Tokens 0–1,024</span>
+        <span><i class="b"></i>Tokens 3,072–4,096</span>
+        <span>Bits per byte, lower is better</span>
+      </div>
+      <div class="benchRow ours" tabindex="0" aria-label="Omoikane Base, trained at 1,024 tokens: 1.067 bits per byte over tokens 0 to 1,024 and 1.086 over tokens 3,072 to 4,096; passkey at 4,000 tokens 18%">
+        <div class="benchName"><strong>Omoikane Base</strong><span>trained at 1,024 · 48.3M</span></div>
+        <div class="benchTrack">
+          <div class="benchBar a"><i style="width:26.675%"></i><span style="left:calc(26.675% + 8px)">1.067</span></div>
+          <div class="benchBar b"><i style="width:27.15%"></i><span style="left:calc(27.15% + 8px)">1.086</span></div>
+          <div class="benchTip" aria-hidden="true"><div><b>1.067</b><span class="a">0–1k</span></div><div><b>1.071</b><span>1k–2k</span></div><div><b>1.078</b><span>2k–3k</span></div><div><b>1.086</b><span class="b">3k–4k</span></div><p>Passkey: 46% at 2,048 · 34% at 3,072 · 18% at 4,000</p></div>
+        </div>
+      </div>
+      <div class="benchRow ours" tabindex="0" aria-label="Omoikane Base-4K, trained at 4,096 tokens: 1.048 bits per byte over tokens 0 to 1,024 and 1.035 over tokens 3,072 to 4,096; passkey at 4,000 tokens 32%">
+        <div class="benchName"><strong>Omoikane Base-4K</strong><span>trained at 4,096 · 48.3M</span></div>
+        <div class="benchTrack">
+          <div class="benchBar a"><i style="width:26.2%"></i><span style="left:calc(26.2% + 8px)">1.048</span></div>
+          <div class="benchBar b"><i style="width:25.875%"></i><span style="left:calc(25.875% + 8px)">1.035</span></div>
+          <div class="benchTip" aria-hidden="true"><div><b>1.048</b><span class="a">0–1k</span></div><div><b>1.026</b><span>1k–2k</span></div><div><b>1.032</b><span>2k–3k</span></div><div><b>1.035</b><span class="b">3k–4k</span></div><p>Passkey: 70% at 2,048 · 42% at 3,072 · 32% at 4,000</p></div>
+        </div>
+      </div>
+      <div class="benchRow" tabindex="0" aria-label="Supra-50M, trained at 1,024 tokens: 0.989 bits per byte over tokens 0 to 1,024 and 2.150 over tokens 3,072 to 4,096; passkey at 4,000 tokens 0%">
+        <div class="benchName"><strong>Supra-50M</strong><span>trained at 1,024 · 51.8M</span></div>
+        <div class="benchTrack">
+          <div class="benchBar a"><i style="width:24.725%"></i><span style="left:calc(24.725% + 8px)">0.989</span></div>
+          <div class="benchBar b"><i style="width:53.75%"></i><span style="left:calc(53.75% + 8px)">2.150</span></div>
+          <div class="benchTip" aria-hidden="true"><div><b>0.989</b><span class="a">0–1k</span></div><div><b>1.823</b><span>1k–2k</span></div><div><b>2.183</b><span>2k–3k</span></div><div><b>2.150</b><span class="b">3k–4k</span></div><p>Passkey: 0% at 2,048, 3,072 and 4,000</p></div>
+        </div>
+      </div>
+      <div class="benchRow" tabindex="0" aria-label="Boris-2-50M, trained at 2,048 tokens: 1.026 bits per byte over tokens 0 to 1,024 and 1.939 over tokens 3,072 to 4,096; passkey at 4,000 tokens 0%">
+        <div class="benchName"><strong>Boris-2-50M</strong><span>trained at 2,048 · 48.9M</span></div>
+        <div class="benchTrack">
+          <div class="benchBar a"><i style="width:25.65%"></i><span style="left:calc(25.65% + 8px)">1.026</span></div>
+          <div class="benchBar b"><i style="width:48.475%"></i><span style="left:calc(48.475% + 8px)">1.939</span></div>
+          <div class="benchTip" aria-hidden="true"><div><b>1.026</b><span class="a">0–1k</span></div><div><b>1.008</b><span>1k–2k</span></div><div><b>1.476</b><span>2k–3k</span></div><div><b>1.939</b><span class="b">3k–4k</span></div><p>Passkey: 60% at 2,048 · 0% at 3,072 and 4,000</p></div>
+        </div>
+      </div>
+      <div class="benchRow" tabindex="0" aria-label="Supra2.5-Pro, trained at 512 tokens: 1.678 bits per byte over tokens 0 to 1,024 and 3.864 over tokens 3,072 to 4,096; passkey at 4,000 tokens 0%">
+        <div class="benchName"><strong>Supra2.5-Pro</strong><span>trained at 512 · 67.0M</span></div>
+        <div class="benchTrack">
+          <div class="benchBar a"><i style="width:41.95%"></i><span style="left:calc(41.95% + 8px)">1.678</span></div>
+          <div class="benchBar b"><i style="width:96.6%"></i><span style="left:calc(96.6% + 8px)">3.864</span></div>
+          <div class="benchTip" aria-hidden="true"><div><b>1.678</b><span class="a">0–1k</span></div><div><b>2.929</b><span>1k–2k</span></div><div><b>3.636</b><span>2k–3k</span></div><div><b>3.864</b><span class="b">3k–4k</span></div><p>Passkey: 0% from 1,024 on</p></div>
+        </div>
+      </div>
+      <div class="benchRow" tabindex="0" aria-label="Supra2-100M, trained at 1,024 tokens: 0.915 bits per byte over tokens 0 to 1,024 and 2.791 over tokens 3,072 to 4,096; passkey at 4,000 tokens 0%">
+        <div class="benchName"><strong>Supra2-100M</strong><span>trained at 1,024 · 100.7M</span></div>
+        <div class="benchTrack">
+          <div class="benchBar a"><i style="width:22.875%"></i><span style="left:calc(22.875% + 8px)">0.915</span></div>
+          <div class="benchBar b"><i style="width:69.775%"></i><span style="left:calc(69.775% + 8px)">2.791</span></div>
+          <div class="benchTip" aria-hidden="true"><div><b>0.915</b><span class="a">0–1k</span></div><div><b>2.245</b><span>1k–2k</span></div><div><b>2.742</b><span>2k–3k</span></div><div><b>2.791</b><span class="b">3k–4k</span></div><p>Passkey: 0% at 2,048, 3,072 and 4,000</p></div>
+        </div>
+      </div>
+      <div class="benchAxis" aria-hidden="true"><div></div><div class="benchTicks"><span style="left:0%">0</span><span style="left:25%">1</span><span style="left:50%">2</span><span style="left:75%">3</span><span style="left:100%">4</span></div></div>
+      <figcaption>Bits per byte on the first 4,096 tokens of 42 long validation documents that reach that length under every model's tokenizer, so every model reads the same text. Hover or focus a row for all four position buckets and the passkey scores.</figcaption>
+    </figure>
+
+    <div class="tableBlock" data-reveal style="margin-top:56px">
+      <div class="tableTitle"><h4>Bits per byte by position and passkey accuracy</h4><span>Each model past its trained context</span></div>
+      <div class="tableWrap">
+        <table class="report">
+          <caption class="srOnly">Long context: bits per byte by position and passkey accuracy for six models</caption>
+          <thead>
+            <tr><th scope="col"></th><th scope="col"></th><th scope="colgroup" colspan="4" class="group">Bits per byte by position ↓</th><th scope="colgroup" colspan="5" class="group">Passkey, context length</th></tr>
+            <tr><th scope="col">Model</th><th scope="col">Trained</th><th scope="col">0–1k</th><th scope="col">1k–2k</th><th scope="col">2k–3k</th><th scope="col">3k–4k</th><th scope="col">512</th><th scope="col">1,024</th><th scope="col">2,048</th><th scope="col">3,072</th><th scope="col">4,000</th></tr>
+          </thead>
+          <tbody>
+            <tr class="ours"><th scope="row" class="ours"><b>Base</b></th><td class="ours">1,024</td><td class="ours">1.067</td><td class="ours">1.071</td><td class="ours">1.078</td><td class="ours">1.086</td><td class="ours">0.94</td><td class="ours">0.96</td><td class="ours">0.46</td><td class="ours">0.34</td><td class="ours">0.18</td></tr>
+            <tr><th scope="row" class="ours"><b>Base-4K</b></th><td class="ours">4,096</td><td class="ours">1.048</td><td class="ours best">1.026</td><td class="ours best">1.032</td><td class="ours best">1.035</td><td class="ours best">1.00</td><td class="ours best">1.00</td><td class="ours best">0.70</td><td class="ours best">0.42</td><td class="ours best">0.32</td></tr>
+            <tr class="rule"><th scope="row">Supra-50M</th><td>1,024</td><td>0.989</td><td>1.823</td><td>2.183</td><td>2.150</td><td>0.82</td><td>0.40</td><td>0.00</td><td>0.00</td><td>0.00</td></tr>
+            <tr><th scope="row">Boris-2-50M</th><td>2,048</td><td>1.026</td><td>1.008</td><td>1.476</td><td>1.939</td><td>1.00</td><td>1.00</td><td>0.60</td><td>0.00</td><td>0.00</td></tr>
+            <tr><th scope="row">Supra2.5-Pro</th><td>512</td><td>1.678</td><td>2.929</td><td>3.636</td><td>3.864</td><td>1.00</td><td>0.00</td><td>0.00</td><td>0.00</td><td>0.00</td></tr>
+            <tr><th scope="row">Supra2-100M</th><td>1,024</td><td class="best">0.915</td><td>2.245</td><td>2.742</td><td>2.791</td><td>1.00</td><td>0.80</td><td>0.00</td><td>0.00</td><td>0.00</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="tableNote">Passkey: a random five-digit key hidden at a depth of 10% to 90% of filler text, 10 keys at each of five depths; it counts as retrieved when every key token is the most likely next token. The prompt is counted in each model's own tokens, so at the length a model was trained at, its last key tokens lie just past it. The comparison is of what each model does with 4,096 tokens, not of the models at their best: each of the four could be extended as Base was.</p>
+    </div>
+
+    <div class="figRow" style="grid-template-columns:1.5fr 1fr">
+      <figure class="fig" data-reveal>
+        <a class="plate" href="assets/img/ctx_results.webp" target="_blank" rel="noreferrer">
+          <img src="assets/img/ctx_results.webp" width="2000" height="798" loading="lazy" alt="Loss by position on 4,096-token windows for Base and Base-4K, and passkey accuracy by context length and depth.">
+        </a>
+        <figcaption><b>Figure 17</b>Base and Base-4K at their own rotary bases (10⁵ and 2×10⁶). Left: loss by position on long single documents (filled) and packed windows (open); the vertical line marks Base's training length. Right: passkey accuracy by context length and depth of the key, 10 keys per cell.</figcaption>
+      </figure>
+      <div class="tableBlock" data-reveal style="margin-top:0">
+        <div class="tableTitle"><h4>Base against Base-4K</h4><span>Long single documents, nats/token</span></div>
+        <div class="tableWrap">
+          <table class="report">
+            <caption class="srOnly">Loss by position on long single documents for Base and Base-4K</caption>
+            <thead><tr><th scope="col">Positions</th><th scope="col" class="ours">Base</th><th scope="col" class="ours">Base-4K</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">0–1,024</th><td class="ours">3.137</td><td class="ours best">3.069</td></tr>
+              <tr><th scope="row">1,024–2,048</th><td class="ours">3.098</td><td class="ours best">2.979</td></tr>
+              <tr><th scope="row">2,048–3,072</th><td class="ours">3.050</td><td class="ours best">2.920</td></tr>
+              <tr><th scope="row">3,072–4,096</th><td class="ours">3.142</td><td class="ours best">2.997</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="tableNote">Base-4K is lower at every position and its loss falls with position, so it uses the longer context. Retrieval of one exact detail still reaches back only about a third of the window: keys up to about 1,200 tokens back are mostly found (80 to 100%), keys from about 1,800 back not at all.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ LANDSCAPES -->
+  <section class="ethos" id="landscapes" aria-labelledby="land-title">
+    <div class="shell ethosPanel" data-reveal>
+      <div class="ethosGrid">
+        <div class="ethosTitle">
+          <span>Loss landscapes</span>
+          <h2 id="land-title">Where the<br><em>weights went.</em></h2>
+        </div>
+        <div class="ethosCopy">
+          <p class="lead">Each phase's saved weight snapshots, projected onto the plane of the two directions in which they moved
+            most from the phase's start, with the loss measured on a 25 × 25 grid of that plane.</p>
+          <div class="ethosPoints">
+            <div><span>A</span><h3>Base</h3><p>The plane holds 86% of the squared displacement. The weights moved fast early and slowly later; in the decay the path nearly stops, while the snapshots' own loss keeps falling, from 2.96 to 2.65: the gains of the decay come from directions the plane does not show.</p></div>
+            <div><span>B</span><h3>Base-4K</h3><p>A single wide bowl that holds 93% of the displacement. The path curves down into it and ends on its floor, 0.012 above the plane's lowest point, after a small rise while the learning rate warmed up again.</p></div>
+            <div><span>C</span><h3>Instruct</h3><p>Again one bowl, 97% of the displacement. The loss fell from the first snapshot on without a rise, and the path ends 0.008 above the plane's lowest point.</p></div>
+          </div>
+        </div>
+      </div>
+      <div class="landscapeRenders">
+        <figure class="fig dark">
+          <a class="plate" href="assets/img/landscape_base_3d.jpg" target="_blank" rel="noreferrer">
+            <img src="assets/img/landscape_base_3d.jpg" width="2000" height="1125" loading="lazy" alt="3D render of the Base loss landscape with two dark basins and a yellow ridge, and a colour bar from 3.5 to 30.">
+          </a>
+          <figcaption><b>Base</b>Rendered with Blender: height and colour give the next-token loss on a log scale (dark: low, yellow: high), smoothed from the measured grid and not to scale. The two dark basins are the lows of the plane.</figcaption>
+        </figure>
+        <figure class="fig dark">
+          <a class="plate" href="assets/img/landscape_base4k_3d.jpg" target="_blank" rel="noreferrer">
+            <img src="assets/img/landscape_base4k_3d.jpg" width="2000" height="1125" loading="lazy" alt="3D render of the Base-4K loss landscape, a single wide bowl.">
+          </a>
+          <figcaption><b>Base-4K</b>The same rendering for the context extension: one wide bowl around the end of Base.</figcaption>
+        </figure>
+      </div>
+      <div class="figStack">
+        <figure class="fig">
+          <a class="plate" href="assets/img/landscape_base.webp" target="_blank" rel="noreferrer">
+            <img src="assets/img/landscape_base.webp" width="2000" height="750" loading="lazy" alt="Loss landscape of Base on the plane with the projected training path.">
+          </a>
+          <figcaption><b>Base</b>The plane through the initialisation and the projected path of 31 snapshots. Axes are L2 distances in parameter space.</figcaption>
+        </figure>
+        <figure class="fig">
+          <a class="plate" href="assets/img/landscape_base4k.webp" target="_blank" rel="noreferrer">
+            <img src="assets/img/landscape_base4k.webp" width="2000" height="750" loading="lazy" alt="Loss landscape of Base-4K on the plane with the projected training path.">
+          </a>
+          <figcaption><b>Base-4K</b>The plane through the final Base weights with the new rotary base.</figcaption>
+        </figure>
+        <figure class="fig">
+          <a class="plate" href="assets/img/landscape_instruct.webp" target="_blank" rel="noreferrer">
+            <img src="assets/img/landscape_instruct.webp" width="1440" height="540" loading="lazy" alt="Loss landscape of Instruct on the plane with the projected training path.">
+          </a>
+          <figcaption><b>Instruct</b>The plane through the final Base-4K weights; loss on held-out conversations.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ LIMITATIONS -->
+  <section class="section shell" id="limitations" aria-labelledby="lim-title">
+    <div class="localFirstGrid" data-reveal>
+      <div class="localFirstHeading">
+        <span>Limitations</span>
+        <h2 id="lim-title">What one run<br><em>cannot show.</em></h2>
+      </div>
+      <div class="localFirstCopy">
+        <p class="lead">A 50M-parameter model, trained once, on one machine. These are the limits the report states.</p>
+        <div class="localFirstPoints">
+          <div><span>01</span><div><h3>Scale</h3><p>About 50M parameters, pre-trained on 2.5B tokens. Conclusions about the architecture may not hold for larger models or longer training.</p></div></div>
+          <div><span>02</span><div><h3>No dense baseline yet</h3><p>The key missing experiment is a dense Llama-style Transformer of the same size on the same data, tokenizer and budget; beyond it, a pure GDN model, a dense FFN and a model without MTP at matched compute. Whether MTP helps the trunk at this size cannot be read from this run.</p></div></div>
+          <div><span>03</span><div><h3>One run, one seed</h3><p>Every trial and every phase ran once with the same seed; no variance across seeds is reported.</p></div></div>
+          <div><span>04</span><div><h3>Choices transferred from a smaller model</h3><p>The optimiser and learning rate come from trials on the final model, but on 32M–64M tokens. The rotary base of the extension, the fine-tuning mixture and the reward were chosen on a narrower preliminary model and not re-tuned.</p></div></div>
+          <div><span>05</span><div><h3>A decay to a tenth</h3><p>Base's learning rate decayed to a tenth of its peak, not to zero, and its validation loss was still falling when the run ended; at about 52 tokens per parameter it may have left some loss on the table.</p></div></div>
+          <div><span>06</span><div><h3>A small tokenizer fitted to one sample</h3><p>The 16k tokenizer needs 4.7% more tokens than a 131k general-purpose one on its held-out sample; text unlike the sample, such as other languages, has not been measured. The comparison with 32k is one 10M-token run per design, and a longer run might favour the larger vocabulary.</p></div></div>
+          <div><span>07</span><div><h3>One hardware platform</h3><p>Throughput is measured only on an Apple M4; CUDA throughput with the Triton GDN kernels has not been measured.</p></div></div>
+          <div><span>08</span><div><h3>An external judge</h3><p>The Chat phase depends on a cloud-served decision model whose behaviour can be probed but not inspected, and a rubric reward can be exploited in ways a short probe does not reveal.</p></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ CITE -->
+  <section class="section shell" id="cite" aria-labelledby="cite-title">
+    <div class="citeGrid" data-reveal>
+      <div>
+        <span>Citation</span>
+        <h2 id="cite-title">Cite<br><em>Omoikane.</em></h2>
+      </div>
+      <div>
+        <span class="placeholderTag">Placeholder · report not out yet</span>
+        <p>The technical report is in preparation. Until it is published, this entry points to the model; it will be replaced
+          with the report's own reference.</p>
+<pre class="bib" id="bibtex"><code>@misc{gulmez2026omoikane,
+  title        = {Omoikane: A Hybrid Gated-Delta Latent-Attention Mixture-of-Experts},
+  author       = {G{\"u}lmez, G{\"o}kdeniz},
+  year         = {2026},
+  note         = {Technical report in preparation},
+  howpublished = {\url{https://huggingface.co/Goekdeniz-Guelmez/Omoikane-50M-A27M-Base}}
+}</code></pre>
+        <button class="copyCode" type="button" data-copy="bibtex"><span>Copy BibTeX</span><span aria-hidden="true">⧉</span></button>
+        <a class="ctaLink" data-report-link="download" aria-disabled="true" style="margin-top:14px"><span class="whenReady">Download the report (PDF)</span><span class="whenPending">Report PDF · coming soon</span><span aria-hidden="true"><span class="whenReady">↓</span><span class="whenPending">…</span></span></a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ CLOSING -->
+  <section class="closing shell" data-reveal aria-label="Links">
+    <div class="closingImage"><img src="assets/img/closing.jpg" width="1800" height="1012" loading="lazy" alt=""></div>
+    <div class="closingCopy">
+      <p>Weights, code for transformers and MLX, figures and logs</p>
+      <h2>Find Omoikane<br>on the Hub.</h2>
+      <div class="closingLinks">
+        <a href="https://huggingface.co/Goekdeniz-Guelmez/Omoikane-50M-A27M-Base" target="_blank" rel="noreferrer">Omoikane-50M-A27M-Base <span>↗</span></a>
+        <a href="https://huggingface.co/Goekdeniz-Guelmez/Omoikane-50M-A27M-Base-4K" target="_blank" rel="noreferrer">Omoikane-50M-A27M-Base-4K <span>↗</span></a>
+        <a href="https://huggingface.co/Goekdeniz-Guelmez/Omoikane-50M-A27M-Instruct" target="_blank" rel="noreferrer">Omoikane-50M-A27M-Instruct <span>↗</span></a>
+        <a href="#models" aria-disabled="true" style="opacity:.6">Omoikane-50M-A27M-Chat <span>Coming soon</span></a>
+        <a data-report-link="download" aria-disabled="true">Technical report (PDF) <span><span class="whenReady">↓</span><span class="whenPending">Coming soon</span></span></a>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer shell">
+    <div class="brand">OMOIKANE</div>
+    <p>By Gökdeniz Gülmez</p>
+    <a href="https://goekdeniz-guelmez.github.io/JOSIE-Model-Family/" target="_blank" rel="noreferrer">The JOSIE model family ↗</a>
+    <a href="#top">Back to top ↑</a>
+  </footer>
+</main>
+</body>
+</html>
