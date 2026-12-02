@@ -107,21 +107,22 @@ URLs.
 Page links and images are relative, so the page itself also works under another name or a custom domain; only the
 `og:url`, `og:image`, `twitter:image` and `canonical` tags in the `<head>` name the Pages URL.
 
-## When the technical report is finished
+## Technical report
 
-Copy the compiled PDF into the root of this folder as **`Omoikane_technical_report.pdf`** and push. Nothing else
-needs editing: on load, `assets/site.js` asks the server whether that file exists, and if it does it switches on
-every report link on the page:
+The compiled report is at the root of this folder as **`Omoikane_technical_report.pdf`** (86 pages, December 2026;
+the same file as `paper/main.pdf` in the training repository, compiled 2 December). On load, `assets/site.js` asks the
+server whether that file exists, and if it does it switches on every report link on the page:
 
-- **Paper ↓** in the navigation (hidden until then)
+- **Paper ↓** in the navigation
 - **Read the technical report ↗** in the model-family section
 - **Download report ↓** under the headline numbers
 - **Download the report (PDF) ↓** under the BibTeX entry
 - **Technical report (PDF) ↓** in the closing links
 
-Until the file is there (or with JavaScript off) they read “coming soon”. To use another file name or a path such as
-`paper/omoikane.pdf`, change `data-report` on the `<html>` tag. Then replace the BibTeX placeholder in the citation
-section with the report's own entry.
+With JavaScript off they read “coming soon”. To publish a new version of the report, replace the PDF under the same
+name and push; if the page count or size changes, update them in the report section of `index.html`. To use another
+file name or a path such as `paper/omoikane.pdf`, change `data-report` on the `<html>` tag and the `howpublished` URL
+in the BibTeX entry.
 
 ## When Chat is public
 
@@ -133,7 +134,8 @@ links (search `index.html` for `Coming soon`), and change the card's “Coming s
 
 ## Sources
 
-Every number comes from the report draft (`paper/sections/*.tex` in the training repository) or the public model
+Every number comes from the technical report (`paper/sections/*.tex` in the training repository), its benchmark
+files under `runs/`, or the public model
 cards of Omoikane-50M-A27M-Base, -Base-4K and -Instruct. Figures were exported from `paper/figures` (PNG diagrams
 resized to WebP, result PDFs rendered with PyMuPDF) and from the Blender renders of the loss landscapes. Fonts load
 from Google Fonts; self-host them under `assets/` if you prefer no third-party requests.

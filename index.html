@@ -385,13 +385,14 @@ logits = model(mx.array([tok.encode("The history of the Roman Empire").ids]))</c
     </div>
     <div class="reportStatus" data-reveal>
       <div>
-        <div><span>Next · the technical report</span><h3>All four phases are done.</h3></div>
+        <div><span>Out now · the technical report</span><h3>All four phases are done.</h3></div>
         <p>The Chat phase ended on 2 December after 500 steps. Its judge was gamed (see the Chat phase below), and the
-          released Chat model is step 250; its Hugging Face repository is still private. The technical report comes next.</p>
+          released Chat model is step 250; its Hugging Face repository is still private. The technical report, 86 pages
+          dated December 2026, covers all four phases.</p>
       </div>
     </div>
     <div class="reportCta" data-reveal>
-      <div><span>PDF edition</span><p>The Omoikane technical report: the tokenizer, the data, the architecture, the training stack
+      <div><span>PDF · 86 pages · 11.7 MB</span><p>The Omoikane technical report: the tokenizer, the data, the architecture, the training stack
         in PyTorch and MLX with its Metal kernel, the trials and the four phases, their evaluation, and the analysis of
         alignment and reward hacking.</p></div>
       <a class="ctaLink" data-report-link="download" aria-disabled="true"><span class="whenReady">Download report</span><span class="whenPending">Report · coming soon</span><span aria-hidden="true"><span class="whenReady">↓</span><span class="whenPending">…</span></span></a>
@@ -1328,15 +1329,15 @@ logits = model(mx.array([tok.encode("The history of the Roman Empire").ids]))</c
         <h2 id="cite-title">Cite<br><em>Omoikane.</em></h2>
       </div>
       <div>
-        <span class="placeholderTag">Placeholder · report not out yet</span>
-        <p>The technical report is in preparation. Until it is published, this entry points to the model; it will be replaced
-          with the report's own reference.</p>
+        <p>If you use the models, the code or the findings, please cite the technical report (December 2026).</p>
 <pre class="bib" id="bibtex"><code>@misc{gulmez2026omoikane,
-  title        = {Omoikane: A Hybrid Gated-Delta Latent-Attention Mixture-of-Experts},
+  title        = {Omoikane: A Hybrid Gated-Delta Latent-Attention Mixture-of-Experts.
+                  Learning When to Forget and Where to Look},
   author       = {G{\"u}lmez, G{\"o}kdeniz},
   year         = {2026},
-  note         = {Technical report in preparation},
-  howpublished = {\url{https://huggingface.co/Goekdeniz-Guelmez/Omoikane-50M-A27M-Base}}
+  month        = dec,
+  note         = {Technical report},
+  howpublished = {\url{https://goekdeniz-guelmez.github.io/Omoikane/Omoikane_technical_report.pdf}}
 }</code></pre>
         <button class="copyCode" type="button" data-copy="bibtex"><span>Copy BibTeX</span><span aria-hidden="true">⧉</span></button>
         <a class="ctaLink" data-report-link="download" aria-disabled="true" style="margin-top:14px"><span class="whenReady">Download the report (PDF)</span><span class="whenPending">Report PDF · coming soon</span><span aria-hidden="true"><span class="whenReady">↓</span><span class="whenPending">…</span></span></a>
