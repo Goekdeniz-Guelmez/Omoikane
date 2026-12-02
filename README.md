@@ -109,8 +109,8 @@ Page links and images are relative, so the page itself also works under another 
 
 ## Technical report
 
-The compiled report is at the root of this folder as **`Omoikane_technical_report.pdf`** (86 pages, December 2026;
-the same file as `paper/main.pdf` in the training repository, compiled 2 December). On load, `assets/site.js` asks the
+The compiled report is at the root of this folder as **`Omoikane_technical_report.pdf`** (86 pages, compiled
+2 December 2026). On load, `assets/site.js` asks the
 server whether that file exists, and if it does it switches on every report link on the page:
 
 - **Paper ↓** in the navigation
@@ -134,8 +134,9 @@ links (search `index.html` for `Coming soon`), and change the card's “Coming s
 
 ## Sources
 
-Every number comes from the technical report (`paper/sections/*.tex` in the training repository), its benchmark
-files under `runs/`, or the public model
-cards of Omoikane-50M-A27M-Base, -Base-4K and -Instruct. Figures were exported from `paper/figures` (PNG diagrams
+Every number comes from the technical report (`Omoikane_technical_report.pdf` in this folder), the benchmark files
+of the training runs, or the public model cards of Omoikane-50M-A27M-Base, -Base-4K and -Instruct. The training
+repository is not needed to build or change the site: everything the page uses is in this folder. Figures were
+exported from the report's figures (PNG diagrams
 resized to WebP, result PDFs rendered with PyMuPDF) and from the Blender renders of the loss landscapes. Fonts load
 from Google Fonts; self-host them under `assets/` if you prefer no third-party requests.
