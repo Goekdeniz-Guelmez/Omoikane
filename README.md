@@ -15,6 +15,9 @@ assets/site.js      scroll edge, reveal on scroll, code tabs, copy buttons (work
 assets/viz.css      styles of the animated explainers
 assets/viz.js       the four animations in “Inside the model” (no dependencies)
 assets/landscape3d.js  the interactive 3D loss landscape at the top (WebGL, no dependencies)
+assets/omoikane-engine.js  the model in plain JavaScript: tokenizer, Gated DeltaNet / MLA / MoE decode, sampling
+assets/omoikane-worker.js  Web Worker that downloads a checkpoint from Hugging Face and generates
+assets/playground.js, playground.css  the playground UI (Complete and Chat)
 assets/data/landscapes.json  its data: the measured 25 × 25 loss grids and snapshot paths of Base, Base-4K, Instruct
 assets/favicon.svg
 assets/img/         web-sized figures from paper/figures and the Blender loss-landscape renders
@@ -28,6 +31,26 @@ cd omoikane-site
 python3 -m http.server 8765
 # open http://localhost:8765
 ```
+
+## The playground (runs the model in the browser)
+
+The “Playground” section runs Omoikane locally in the visitor's browser; no server is involved. When a visitor
+clicks *Load*, a Web Worker (`assets/omoikane-worker.js`) asks the Hugging Face API for the repository's current
+commit, downloads `config.json`, `tokenizer.json` and `model.safetensors` (193 MB, float32) from that commit, and
+keeps them in the browser's Cache Storage, so a second visit loads in a moment. `assets/omoikane-engine.js` is a
+token-by-token JavaScript port of `modeling_omoikane_mlx.py`: the byte-level BPE tokenizer, Gated DeltaNet layers
+with their recurrent state and convolution buffer, MLA layers with a latent cache of 112 numbers per token (weight
+absorption), group-limited top-4 MoE routing with the shared expert, and the tied head (the MTP layer is skipped).
+
+Checked against the MLX implementation on the final Base and Instruct checkpoints: identical token ids on test
+strings (Unicode, code, contractions, whitespace), logits within 5 × 10⁻⁵, and identical greedy continuations. It
+generates about 45 tokens per second in the browser on an Apple M4 (one thread).
+
+- **Complete**: Base and Base-4K continue a prompt (optionally starting with `<|begin|>`, as in pre-training).
+  Hover a generated token to see the model's top 5 at that step.
+- **Chat**: Instruct with the JOSIE chat template (ChatML, persona system prompt, optional extra instruction).
+  Turns reuse the model's state, so only new tokens are processed. **Chat** turns itself on as soon as
+  `Goekdeniz-Guelmez/Omoikane-50M-A27M-Chat` exists on Hugging Face; nothing on the site needs to change.
 
 ## The 3D landscape at the top
 

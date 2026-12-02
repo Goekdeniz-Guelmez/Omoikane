@@ -23,9 +23,11 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Space+Grotesk:wght@300..700&display=swap">
   <link rel="stylesheet" href="assets/site.css">
   <link rel="stylesheet" href="assets/viz.css">
+  <link rel="stylesheet" href="assets/playground.css">
   <script defer src="assets/site.js"></script>
   <script defer src="assets/viz.js"></script>
   <script defer src="assets/landscape3d.js"></script>
+  <script defer src="assets/playground.js"></script>
 </head>
 <body>
 <main id="top">
@@ -37,9 +39,10 @@
     <a class="brand" href="#top">OMOIKANE<span>50M-A27M</span></a>
     <div class="navLinks">
       <a href="#models">Models</a>
+      <a href="#playground">Playground</a>
       <a href="#architecture">Architecture</a>
       <a href="#inside">Inside</a>
-      <a href="#training">Training</a>
+      <a class="optional" href="#training">Training</a>
       <a href="#results">Results</a>
       <a class="optional" href="#long-context">Long context</a>
       <a class="optional" href="#landscapes">Landscapes</a>
@@ -89,6 +92,7 @@
         <div class="rangeActions">
           <a href="https://huggingface.co/Goekdeniz-Guelmez/Omoikane-50M-A27M-Base" target="_blank" rel="noreferrer">Base on Hugging Face <span>↗</span></a>
           <a href="https://huggingface.co/Goekdeniz-Guelmez/Omoikane-50M-A27M-Instruct" target="_blank" rel="noreferrer">Instruct on Hugging Face <span>↗</span></a>
+          <a href="#playground">Try it in your browser <span>↓</span></a>
           <a href="#usage">Run it with transformers or MLX <span>↓</span></a>
           <a data-report-link="open" aria-disabled="true" target="_blank" rel="noreferrer"><span class="whenReady">Read the technical report</span><span class="whenPending">Technical report</span> <span><span class="whenReady">↗</span><span class="whenPending">Coming soon</span></span></a>
         </div>
@@ -162,6 +166,122 @@
         arithmetic is usually wrong, and with greedy decoding it often repeats itself. Weights are float32 safetensors that
         load in transformers (custom code) and in the MLX training implementation.
       </p>
+    </div>
+  </section>
+
+
+  <!-- ================================================================ PLAYGROUND (assets/playground.js) -->
+  <section class="section shell" id="playground" aria-labelledby="pg-title">
+    <div class="sectionLead" data-reveal>
+      <span>Playground</span>
+      <h2 id="pg-title">Run it<br><em>in your browser.</em></h2>
+      <p>The model runs on your own device. The page downloads the public weights from Hugging Face once (193 MB, then
+        kept in your browser's cache) and generates in a background thread with a small JavaScript port of the model,
+        about 45 tokens per second on an Apple M4 in our tests. Nothing you type leaves the browser. The port matches the MLX
+        implementation to within 10⁻⁴ in the logits and gives the same greedy text.</p>
+    </div>
+    <div class="pgPanel" data-reveal>
+      <div class="pgTabs" role="tablist" aria-label="Playground mode">
+        <button class="pgTab" type="button" role="tab" data-pane="complete" aria-selected="true">Complete<small>Base · Base-4K</small></button>
+        <button class="pgTab" type="button" role="tab" data-pane="chat" aria-selected="false">Chat<small>Instruct · Chat</small></button>
+      </div>
+
+      <div class="pgPane" data-pane="complete" role="tabpanel">
+        <div class="pgGrid">
+          <div class="pgMain">
+            <label class="pgLabel" for="pg-prompt">Prompt</label>
+            <textarea id="pg-prompt" name="prompt" rows="4" spellcheck="false">The theory of evolution by natural selection states that</textarea>
+            <div class="pgExamples">
+              <button type="button" class="pgEx" data-text="The history of the Roman Empire">Roman Empire</button>
+              <button type="button" class="pgEx" data-text="To solve the equation 3x + 7 = 22, we">3x + 7 = 22</button>
+              <button type="button" class="pgEx" data-text="def fibonacci(n):&#10;    &quot;&quot;&quot;Return the n-th Fibonacci number.&quot;&quot;&quot;&#10;">fibonacci(n)</button>
+              <button type="button" class="pgEx" data-text="The capital of France is">Capital of France</button>
+              <button type="button" class="pgEx" data-text="Photosynthesis is the process by which">Photosynthesis</button>
+            </div>
+            <div class="pgActions">
+              <button type="button" class="pgBtn primary pgGo pgNeedsModel">Generate <kbd>⌘↵</kbd></button>
+              <button type="button" class="pgBtn pgContinue pgNeedsModel" hidden>Continue</button>
+              <button type="button" class="pgBtn pgStop" disabled>Stop</button>
+            </div>
+            <div class="pgDoc" aria-live="polite"><span class="pgHint">Load a base model, then generate. The prompt appears here, followed by the model's continuation token by token.</span></div>
+          </div>
+          <aside class="pgSide">
+            <div class="pgModels" role="group" aria-label="Model">
+              <button type="button" class="pgModel" data-model="Base" aria-pressed="true">Base<small>1,024 trained</small></button>
+              <button type="button" class="pgModel" data-model="Base-4K" aria-pressed="false">Base-4K<small>4,096 context</small></button>
+            </div>
+            <button type="button" class="pgBtn primary pgLoadBtn">Load Base · 193 MB</button>
+            <p class="pgReady" hidden></p>
+            <div class="pgProgress" hidden><b></b></div>
+            <p class="pgStatus" aria-live="polite"></p>
+            <div class="pgSet">
+              <label>Temperature <output></output><input type="range" name="temperature" min="0" max="1.5" step="0.05" value="0.8"></label>
+              <label>Top-p <output></output><input type="range" name="topP" min="0.05" max="1" step="0.05" value="0.95"></label>
+              <label>Top-k <output></output><input type="range" name="topK" min="0" max="200" step="5" value="0"></label>
+              <label>Repetition penalty <output></output><input type="range" name="repetitionPenalty" min="1" max="1.5" step="0.05" value="1.1"></label>
+              <label>Max new tokens <output></output><input type="range" name="maxTokens" min="16" max="512" step="16" value="128"></label>
+              <label class="pgCheck"><input type="checkbox" name="bos" checked> Start with <code>&lt;|begin|&gt;</code>, as in pre-training</label>
+            </div>
+            <dl class="pgStats">
+              <div><dt>Speed</dt><dd class="pgSpeed">–</dd></div>
+              <div><dt>Context</dt><dd class="pgCtx">–</dd></div>
+              <div><dt>Cache</dt><dd class="pgCache">–</dd></div>
+            </dl>
+            <div class="pgInspect"><span>Hover a generated token to see what else the model considered.</span></div>
+          </aside>
+        </div>
+      </div>
+
+      <div class="pgPane" data-pane="chat" role="tabpanel" hidden>
+        <div class="pgGrid">
+          <div class="pgMain">
+            <div class="pgLog" aria-live="polite">
+              <div class="pgEmpty">
+                <b>JOSIE</b>
+                <p>The assistant persona of Omoikane-50M-A27M-Instruct. It writes fluent English and knows who it is, but at
+                  48M parameters most of what it says about the world is unreliable and its arithmetic is usually wrong. It has
+                  no safety tuning; do not rely on it for anything.</p>
+              </div>
+            </div>
+            <div class="pgExamples">
+              <button type="button" class="pgEx pgNeedsModel" data-text="Who are you?">Who are you?</button>
+              <button type="button" class="pgEx pgNeedsModel" data-text="Write a Python function that returns the sum of a list of numbers.">Sum of a list in Python</button>
+              <button type="button" class="pgEx pgNeedsModel" data-text="If I have 3 apples and buy 4 more, how many apples do I have?">3 apples + 4 more</button>
+              <button type="button" class="pgEx pgNeedsModel" data-text="Write a short poem about the sea.">A poem about the sea</button>
+            </div>
+            <div class="pgInput">
+              <textarea name="message" rows="2" placeholder="Message JOSIE…" aria-label="Message"></textarea>
+              <button type="button" class="pgBtn primary pgSend pgNeedsModel">Send</button>
+              <button type="button" class="pgBtn pgStop" disabled>Stop</button>
+            </div>
+          </div>
+          <aside class="pgSide">
+            <div class="pgModels" role="group" aria-label="Model">
+              <button type="button" class="pgModel" data-model="Instruct" aria-pressed="true">Instruct<small>fine-tuned</small></button>
+              <button type="button" class="pgModel" data-model="Chat" aria-pressed="false" disabled title="Not on Hugging Face yet">Chat<small>coming soon</small></button>
+            </div>
+            <button type="button" class="pgBtn primary pgLoadBtn">Load Instruct · 193 MB</button>
+            <p class="pgReady" hidden></p>
+            <div class="pgProgress" hidden><b></b></div>
+            <p class="pgStatus" aria-live="polite"></p>
+            <div class="pgSet">
+              <label>Temperature <output></output><input type="range" name="temperature" min="0" max="1.5" step="0.05" value="0.7"></label>
+              <label>Top-p <output></output><input type="range" name="topP" min="0.05" max="1" step="0.05" value="0.9"></label>
+              <label>Top-k <output></output><input type="range" name="topK" min="0" max="200" step="5" value="0"></label>
+              <label>Repetition penalty <output></output><input type="range" name="repetitionPenalty" min="1" max="1.5" step="0.05" value="1.1"></label>
+              <label>Max new tokens <output></output><input type="range" name="maxTokens" min="32" max="768" step="32" value="256"></label>
+              <label class="pgArea">Extra system instruction<textarea name="system" rows="2" placeholder="Added after the JOSIE persona (optional)"></textarea></label>
+            </div>
+            <dl class="pgStats">
+              <div><dt>Speed</dt><dd class="pgSpeed">–</dd></div>
+              <div><dt>Context</dt><dd class="pgCtx">–</dd></div>
+              <div><dt>Cache</dt><dd class="pgCache">–</dd></div>
+            </dl>
+            <button type="button" class="pgBtn pgNew">New chat</button>
+          </aside>
+        </div>
+      </div>
+      <p class="pgFoot">Defaults follow the model cards: temperature 0.8 and top-p 0.95 for the base models, 0.7, 0.9 and a repetition penalty of 1.1 for Instruct (greedy decoding loops). The cache line counts what the model keeps between tokens: the fixed Gated DeltaNet states plus 112 numbers per token in each MLA layer.</p>
     </div>
   </section>
 

@@ -325,12 +325,14 @@ details.samples summary { cursor: pointer; padding: 14px 0; text-transform: uppe
 details.samples summary::-webkit-details-marker { display: none; }
 details.samples summary::after { content: "+"; font-size: 1rem; line-height: .6; }
 details.samples[open] summary::after { content: "−"; }
-.sampleList { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0; border-top: 1px solid var(--line); }
+.sampleList { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--line); }
+.sample { min-width: 0; }
 .sample { padding: 18px 20px 20px 0; border-bottom: 1px solid var(--line); }
 .sample:nth-child(2n) { padding-left: 20px; border-left: 1px solid var(--line); }
 .sample p { margin: 0 0 .6em; line-height: 1.55; font-size: .9rem; }
 .sample .who { text-transform: uppercase; letter-spacing: .12em; font-size: .56rem; color: var(--deep-orange); margin-bottom: 4px; }
 .sample pre { margin: 0 0 .6em; padding: 12px; background: var(--ink); color: var(--cream); font-size: .74rem; overflow-x: auto; white-space: pre; }
+.sample pre code, .collectionMain pre code, .codePanel pre code, pre.bib code { background: none; padding: 0; color: inherit; font-size: inherit; }
 .sampleVerdict { margin: 14px 0; color: var(--muted); font-size: .85rem; line-height: 1.55; }
 
 /* ---------- bar chart (long context) ---------- */
@@ -395,6 +397,7 @@ details.samples[open] summary::after { content: "−"; }
 
 /* ---------- code / usage ---------- */
 .usageGrid { display: grid; grid-template-columns: 1fr 2fr; gap: 50px; align-items: start; }
+.usageGrid > div, .citeGrid > div, .tables2 > *, .collectionMain, .figRow > *, .pgMain { min-width: 0; }
 .usageGrid > div:first-child p { line-height: 1.65; font-size: .95rem; margin: 0 0 1em; }
 .usageGrid code.inline, .prose code, .collectionMain code, .tableNote code { font-size: .86em; background: var(--paper); padding: 1px 5px; }
 .collection.featured .collectionMain code { background: rgba(255,244,223,.16); }
@@ -523,7 +526,7 @@ a[data-report-link]:not([href]) { cursor: default; }
   .collectionTop > .pill { display: inline-block; margin-top: 16px; }
   .ethosGrid, .localFirstGrid, .closing, .usageGrid, .citeGrid { grid-template-columns: 1fr; gap: 50px; }
   .reportCta { grid-template-columns: 1fr; gap: 24px; }
-  .sampleList { grid-template-columns: 1fr; }
+  .sampleList { grid-template-columns: minmax(0, 1fr); }
   .sample:nth-child(2n) { padding-left: 0; border-left: 0; }
   .closingImage { min-height: 320px; }
   .closingCopy { min-height: 380px; }
