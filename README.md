@@ -14,6 +14,8 @@ assets/site.css     styles
 assets/site.js      scroll edge, reveal on scroll, code tabs, copy buttons (works without JS too)
 assets/viz.css      styles of the animated explainers
 assets/viz.js       the four animations in “Inside the model” (no dependencies)
+assets/landscape3d.js  the interactive 3D loss landscape at the top (WebGL, no dependencies)
+assets/data/landscapes.json  its data: the measured 25 × 25 loss grids and snapshot paths of Base, Base-4K, Instruct
 assets/favicon.svg
 assets/img/         web-sized figures from paper/figures and the Blender loss-landscape renders
 .nojekyll           tells GitHub Pages to serve the files as they are
@@ -26,6 +28,20 @@ cd omoikane-site
 python3 -m http.server 8765
 # open http://localhost:8765
 ```
+
+## The 3D landscape at the top
+
+The hero is a live WebGL rendering of the measured loss landscapes from `runs/landscape/*/landscape.json`, exported to
+`assets/data/landscapes.json` (17 KB): for Base, Base-4K and Instruct, the next-token loss on a 25 × 25 grid of the
+plane spanned by the two directions the weight snapshots moved most, and the snapshots projected onto it. It is drawn
+like the Blender render in the paper (log-scale viridis, contour lines, direction 1 stretched 1.35×, relief 0.42× the
+widest extent) and starts from the same camera.
+
+Drag to turn it (swipe sideways on a phone), pinch or ⌘/Ctrl + scroll to zoom, double-click or ↺ to reset, and use
+the arrow keys, + / − and 0 when it has focus. The buttons switch between the three phases (the surface morphs) and
+show or hide the training path; hovering a snapshot or the surface reads out the loss there. It drifts slowly when
+left alone (not with reduced motion) and stops rendering when it is off screen. Without WebGL the static render
+(`assets/img/hero.jpg`) stays in place.
 
 ## The animations
 
