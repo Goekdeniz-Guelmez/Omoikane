@@ -560,3 +560,16 @@ a[data-report-link]:not([href]) { cursor: default; }
   .scrollGlassEdge { transition: none; }
   .js [data-reveal] { opacity: 1; filter: none; transform: none; }
 }
+
+/* reward-hacking finding inside the Chat phase */
+.rhBlock { margin-top: 36px; padding-top: 26px; border-top: 1px solid currentColor; }
+.rhKick { display: block; text-transform: uppercase; letter-spacing: .14em; font-size: .6rem; }
+.rhBlock > h4 { font-family: var(--font-serif); font-weight: 400; font-size: 1.9rem; line-height: 1.05; margin: 12px 0 16px; }
+.rhBlock > p { max-width: 760px; line-height: 1.62; margin: 0 0 1em; }
+.rhBlock .fig { margin-top: 26px; }
+.collection.featured table.report .ours { background: rgba(255,244,223,.14); }
+.collection.featured table.report thead .ours { color: inherit; }
+.collection.featured table.report .best { font-weight: 650; }
+.rhTables { display: grid; gap: 36px; margin-top: 30px; }
+.rhTables .tableBlock { margin-top: 0; min-width: 0; }
+.collection.featured table.report .sub th, .collection.featured table.report .sub td:first-child { color: rgba(255,244,223,.78); }

@@ -123,12 +123,13 @@ Until the file is there (or with JavaScript off) they read “coming soon”. To
 `paper/omoikane.pdf`, change `data-report` on the `<html>` tag. Then replace the BibTeX placeholder in the citation
 section with the report's own entry.
 
-## When Chat is out
+## When Chat is public
 
-Everything about Chat that is still pending is marked in `index.html` with `class="pending"` (cells and spec values), `pill live`
-(“Training now”), `pendingBox` (Chat results), `Coming soon` (Chat links and the technical report) and the
-`placeholderTag` on the BibTeX entry. Search for those, fill in the Chat numbers from the paper or the Chat model
-card, and link `Omoikane-50M-A27M-Chat`.
+The Chat results are on the page: the released Chat model is step 250 of the preference run, and the reward-hacking
+finding (step 500) is in the Chat phase of the training section. Only the release is missing, because the
+`Goekdeniz-Guelmez/Omoikane-50M-A27M-Chat` repository is still private. The playground's **Chat** button turns itself on
+as soon as the repository is public. By hand: link the Chat model card in the model-family section and the closing
+links (search `index.html` for `Coming soon`), and change the card's “Coming soon” pill.
 
 ## Sources
 

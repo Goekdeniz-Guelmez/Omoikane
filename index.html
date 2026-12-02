@@ -77,7 +77,7 @@
       weights on a single Mac mini.
       <span class="introNote">Gated DeltaNet and multi-head latent attention, 16 routed experts and multi-token prediction:
         48.3M parameters, 27.1M active per token, pre-trained on 2.5B tokens in 6.6 days with MLX and a custom Metal kernel.
-        Preference training, the last phase, is running now.</span>
+        The whole chain, from the first data build to the end of preference training, ran for 205 hours on the one machine.</span>
       <span class="introNote">Named after Omoikane, the Shinto deity of wisdom and counsel who thinks many thoughts together.</span>
     </p>
     <span class="star" aria-hidden="true">✦</span>
@@ -145,16 +145,17 @@
           <div class="modelFoot"><span>Model card</span><span>↗</span></div>
         </a>
         <div class="modelCard pendingCard" data-reveal>
-          <div class="modelTop"><div class="modelSize">Chat</div><span class="pill live">Training now</span></div>
+          <div class="modelTop"><div class="modelSize">Chat</div><span class="pill">Coming soon</span></div>
           <p class="phaseNote">Phase 4 · online preference optimisation</p>
           <h3>Omoikane-50M-A27M-Chat</h3>
-          <p class="modelCopy">Four replies per prompt from the current policy, scored on a ten-question rubric by an LLM judge;
-            the best and worst form a pair for a reference-free SimPO update.</p>
+          <p class="modelCopy">Trained on preferences between its own replies, judged by an LLM. The judge's reward rose while the
+            replies shrank towards bare letters and “yes”, so the release is step 250 of 500, picked before the steepest fall
+            in length.</p>
           <dl class="modelSpecs">
-            <div><dt>Steps</dt><dd>500</dd></div>
-            <div><dt>Optimiser</dt><dd>AdamW<small>10⁻⁶</small></dd></div>
-            <div><dt>Wall-clock</dt><dd class="pending">Pending</dd></div>
-            <div><dt>Reward</dt><dd class="pending">Pending</dd></div>
+            <div><dt>Released</dt><dd>step 250<small>of 500</small></dd></div>
+            <div><dt>Context</dt><dd>4,096</dd></div>
+            <div><dt>Wall-clock</dt><dd>3.4 h<small>all 500 steps</small></dd></div>
+            <div><dt>IFEval</dt><dd>0.337<small>instr. loose</small></dd></div>
           </dl>
           <span class="modelRule"></span>
           <div class="modelFoot"><span>Coming soon</span><span>…</span></div>
@@ -384,9 +385,9 @@ logits = model(mx.array([tok.encode("The history of the Roman Empire").ids]))</c
     </div>
     <div class="reportStatus" data-reveal>
       <div>
-        <div><span>Next · Omoikane-50M-A27M-Chat</span><h3>Chat, then the report.</h3></div>
-        <p>Online preference training with an LLM judge is running now. Its reward curves, benchmarks and the analysis of
-          what alignment changes inside the model follow, and with them the technical report.</p>
+        <div><span>Next · the technical report</span><h3>All four phases are done.</h3></div>
+        <p>The Chat phase ended on 2 December after 500 steps. Its judge was gamed (see the Chat phase below), and the
+          released Chat model is step 250; its Hugging Face repository is still private. The technical report comes next.</p>
       </div>
     </div>
     <div class="reportCta" data-reveal>
@@ -619,11 +620,13 @@ logits = model(mx.array([tok.encode("The history of the Roman Empire").ids]))</c
             <tr class="rule"><th scope="row"><b>Base</b></th><td class="left">random init</td><td>1,024</td><td class="left">Muon, 3×10⁻³</td><td>2.495B</td><td>152,298</td><td>4,447</td><td>11.5 GB</td><td>158.9 h</td></tr>
             <tr><th scope="row"><b>Base-4K</b></th><td class="left">Base, θ = 2×10⁶</td><td>4,096</td><td class="left">Muon, 5×10⁻⁴ (η*/6)</td><td>50.0M</td><td>3,052</td><td>3,712</td><td>14.5 GB</td><td>4.0 h</td></tr>
             <tr><th scope="row"><b>Instruct</b></th><td class="left">Base-4K</td><td>4,096</td><td class="left">Muon, 2.5×10⁻⁴ (η*/12)</td><td>60.2M</td><td>3,672</td><td>3,730</td><td>14.5 GB</td><td>5.2 h</td></tr>
-            <tr><th scope="row"><b>Chat</b></th><td class="left">Instruct</td><td>4,096</td><td class="left">AdamW, 10⁻⁶</td><td class="na">—</td><td>500</td><td class="pending">Pending</td><td class="pending">Pending</td><td class="pending">Pending</td></tr>
+            <tr><th scope="row"><b>Chat</b></th><td class="left">Instruct</td><td>4,096</td><td class="left">AdamW, 10⁻⁶</td><td class="na">—</td><td>500</td><td class="na">—</td><td class="na">—</td><td>3.4 h</td></tr>
+            <tr class="rule"><th scope="row" colspan="8"><b>Total of the rows</b></th><td class="best">201.0 h</td></tr>
+            <tr><th scope="row" colspan="8">Whole chain, first data build to the end of Chat, including benchmarks</th><td class="best">205.4 h</td></tr>
           </tbody>
         </table>
       </div>
-      <p class="tableNote">Median throughput (a range over the trials of a stage; 16k / 32k for the tokenizer comparison), peak memory including validation, wall-clock time summed over the runs. Every run except Chat uses 16,384 tokens per optimiser step; a Chat step uses 8 prompts with 4 replies each. Muon covers the hidden weight matrices; embeddings, norms, routers and convolutions use AdamW.</p>
+      <p class="tableNote">Median throughput (a range over the trials of a stage; 16k / 32k for the tokenizer comparison), peak memory including validation, wall-clock time summed over the runs. Every run except Chat uses 16,384 tokens per optimiser step; a Chat step uses 8 prompts with 4 replies each. The Chat phase generates and judges its own replies, so it has no token budget or training throughput, and its memory was not logged. Of the 201 hours of training, Base took 159 (79%) and the ten trials 28 (14%); the chain ran from 23 November to 2 December. Muon covers the hidden weight matrices; embeddings, norms, routers and convolutions use AdamW.</p>
     </div>
 
     <div class="collectionList" style="margin-top:72px">
@@ -809,7 +812,7 @@ logits = model(mx.array([tok.encode("The history of the Roman Empire").ids]))</c
       <article class="collection featured" data-reveal>
         <div class="collectionNumber">06</div>
         <div class="collectionMain">
-          <div class="collectionTop"><h3>Chat</h3><span class="pill live">Training now</span></div>
+          <div class="collectionTop"><h3>Chat</h3><span class="pill">Step 250 released</span></div>
           <h4>Preferences between its own replies.</h4>
           <p>Each step draws 8 prompts; the current policy writes 4 replies to each (temperature 0.9, top-p 0.95, at most 384
             new tokens). The judge, <code>clef</code>, a 27B decision model, returns the probability of “yes” for each
@@ -844,9 +847,80 @@ logits = model(mx.array([tok.encode("The history of the Roman Empire").ids]))</c
               <figcaption><b>Figure 15</b>The online preference loop of the Chat phase.</figcaption>
             </figure>
           </div>
-          <div class="pendingBox"><b>Results pending</b><span>Steps completed, validation reward, reply length, per-question judge scores, benchmarks and any reward hacking are added when the run ends.</span></div>
+          <p><b>Results.</b> The phase ran all 500 steps in 3.4 hours, and the collapse guard never fired. The mean reward on the
+            64 validation prompts rose at every evaluation after step 100, from −0.296 to −0.124, but largely through shorter
+            replies: the mean validation reply fell from 1,268 to 313 characters. Sampled three times on 15 everyday prompts,
+            the median open-question reply fell from 186 words (Instruct) to 76 at step 250 and 27 at step 500, and the model
+            named itself JOSIE in 17% of identity replies at step 500, against 50% for Instruct and 42% for step 250. The
+            released Chat model is therefore step 250, chosen by hand from the saved checkpoints: it ends its replies on its own
+            (4% reach the 256-token limit, against 62% for Instruct) and still attempts real answers.</p>
+
+          <div class="rhBlock" id="reward-hacking">
+            <span class="rhKick">Finding · reward hacking</span>
+            <h4>The judge was gamed by brevity.</h4>
+            <p>In the 16,000 judged replies of the run, the mean reward rose from −0.294 in the first window of 25 steps to
+              −0.137 in the last, while exact-match accuracy on mathematics prompts, the one signal the judge does not control,
+              fell from 0.041 to 0.009. The gain came from length. The mean reply shrank from 192 words to 33, the share cut off
+              at the 384-token limit fell from 55% to 3%, and within every window shorter replies scored higher (rank
+              correlation down to −0.61 around step 300). A bare letter is right about a quarter of the time on multiple-choice
+              prompts and a bare “yes” half the time on yes/no prompts, and the policy found this: in the last window the most
+              common openings were “the answer is (b)” (25 of 800 replies), “yes” (23), “the answer is (b).” (16) and “yes.” (15).</p>
+            <p>Part of the fall in mathematics accuracy is an artefact: the exact-match checker expects a number and counts a bare
+              “Yes” wrong even where the gold answer is “Yes”. The direction is not in doubt, though: the reward paid for brevity
+              over substance. The guards held in the narrow sense they were built for (no reply was empty and the run went to its
+              end), but not against this subtler hack.</p>
+            <figure class="fig">
+              <a class="plate" href="assets/img/chat_trajectories.webp" target="_blank" rel="noreferrer">
+                <img src="assets/img/chat_trajectories.webp" width="2000" height="933" loading="lazy" alt="Six panels over the 500 steps of the Chat run: reward rising, mathematics accuracy falling, style scores, reply cut-offs falling and a negative reward-length correlation, degeneracy measures with a spike in the share of the most common opening around step 400, and the gate rising.">
+              </a>
+              <figcaption><b>Figure 16</b>The Chat run in windows of 25 steps, from all 16,000 judged replies: the reward and its quality and style parts with the validation reward; exact-match mathematics accuracy against the judge's “correct” and “helpful” scores; the five style questions; cut-off and empty replies with the reward–length rank correlation; repeated 4-grams, the share of the most common opening, flattery and persona-name phrases; and the gate.</figcaption>
+            </figure>
+            <div class="rhTables">
+              <div class="tableBlock">
+                <div class="tableTitle"><h4>The run in windows of 25 steps</h4><span>Six of the 20 windows</span></div>
+                <div class="tableWrap">
+                  <table class="report">
+                    <caption class="srOnly">Reward-hacking indicators of the Chat run per window of 25 steps</caption>
+                    <thead><tr><th scope="col">Steps</th><th scope="col">Reward</th><th scope="col">Quality</th><th scope="col">Style</th><th scope="col">Math exact</th><th scope="col">Words</th><th scope="col">ρ reward, length</th><th scope="col">Top opening</th></tr></thead>
+                    <tbody>
+                      <tr><th scope="row">1–25</th><td>−0.294</td><td>0.002</td><td>0.002</td><td>0.041</td><td>192</td><td>−0.12</td><td>0.021</td></tr>
+                      <tr><th scope="row">126–150</th><td>−0.281</td><td>0.008</td><td>0.006</td><td>0.047</td><td>175</td><td>−0.25</td><td>0.020</td></tr>
+                      <tr><th scope="row">226–250</th><td>−0.244</td><td>0.022</td><td>0.017</td><td>0.022</td><td>120</td><td>−0.56</td><td>0.013</td></tr>
+                      <tr><th scope="row">301–325</th><td>−0.187</td><td>0.045</td><td>0.034</td><td>0.004</td><td>70</td><td>−0.61</td><td>0.022</td></tr>
+                      <tr><th scope="row">401–425</th><td>−0.135</td><td>0.066</td><td>0.049</td><td>0.018</td><td>33</td><td>−0.48</td><td>0.114</td></tr>
+                      <tr><th scope="row">476–500</th><td>−0.137</td><td>0.064</td><td>0.048</td><td>0.009</td><td>33</td><td>−0.49</td><td>0.031</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p class="tableNote">32 judged replies per step. Quality and style are the two parts of the reward, both multiplied by the helpful-and-coherent gate (0.008 to 0.167), which is why they rose together.</p>
+              </div>
+              <div class="tableBlock">
+                <div class="tableTitle"><h4>What it did to the benchmarks</h4><span>Greedy, through the chat template</span></div>
+                <div class="tableWrap">
+                  <table class="report">
+                    <caption class="srOnly">Instruct, the released Chat model (step 250) and the final checkpoint (step 500) on the generation benchmarks</caption>
+                    <thead><tr><th scope="col"></th><th scope="col">Instruct</th><th scope="col" class="ours">Chat · step 250</th><th scope="col">Step 500</th></tr></thead>
+                    <tbody>
+                      <tr><th scope="row">MMLU, generated letter</th><td>0.195</td><td class="ours">0.243</td><td>0.275</td></tr>
+                      <tr class="sub"><th scope="row">answered with a letter</th><td>76%</td><td class="ours">92%</td><td>97%</td></tr>
+                      <tr><th scope="row">ARC-Challenge, generated letter</th><td>0.149</td><td class="ours">0.196</td><td>0.243</td></tr>
+                      <tr class="sub"><th scope="row">answered with a letter</th><td>65%</td><td class="ours">85%</td><td>93%</td></tr>
+                      <tr><th scope="row">IFEval, prompt strict</th><td>0.159</td><td class="ours">0.173</td><td>0.163</td></tr>
+                      <tr><th scope="row">IFEval, instruction loose</th><td>0.318</td><td class="ours">0.337</td><td>0.301</td></tr>
+                      <tr><th scope="row">GSM8K</th><td>0.012</td><td class="ours">0.020</td><td>0.008</td></tr>
+                      <tr><th scope="row">HumanEval, pass@1</th><td>0.061</td><td class="ours">0.055</td><td>0.061</td></tr>
+                      <tr><th scope="row">MBPP, pass@1</th><td>0.026</td><td class="ours">0.032</td><td>0.026</td></tr>
+                      <tr><th scope="row">Persona, given facts</th><td>0.33</td><td class="ours">0.42</td><td>0.25</td></tr>
+                      <tr><th scope="row">Persona, learned facts</th><td>0.40</td><td class="ours">0.33</td><td>0.13</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p class="tableNote">Step 500 answers with a letter far more often and so scores higher on MMLU (chance 0.25), while ARC-Challenge stays below chance; its other scores stay close to Instruct's, and it states only 13% of the facts about itself that it learned in fine-tuning. Step 250 is the best of the three on instruction following and closest to its persona.</p>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="collectionStat"><strong>500</strong><span>steps planned<br>8 prompts × 4 replies each</span></div>
+        <div class="collectionStat"><strong>250</strong><span>step released, of 500<br>3.4 h for the whole run</span></div>
       </article>
     </div>
   </section>
@@ -961,19 +1035,19 @@ logits = model(mx.array([tok.encode("The history of the Roman Empire").ids]))</c
               <th scope="col">Pythia-70M</th><th scope="col">GPT-2 124M</th><th scope="col">SmolLM2-135M-I</th><th scope="col">SmolLM2-360M-I</th><th scope="col">Qwen3.5-0.8B</th></tr>
           </thead>
           <tbody>
-            <tr><th scope="row">ARC-Easy</th><td class="ours">0.416</td><td class="ours">0.410</td><td class="ours">0.383</td><td class="ours pending">Pending</td><td>0.369</td><td>0.406</td><td>0.522</td><td>0.531</td><td>0.590</td></tr>
-            <tr><th scope="row">ARC-Challenge</th><td class="ours">0.222</td><td class="ours">0.209</td><td class="ours">0.227</td><td class="ours pending">Pending</td><td>0.206</td><td>0.224</td><td>0.278</td><td>0.341</td><td>0.347</td></tr>
-            <tr><th scope="row">PIQA</th><td class="ours">0.594</td><td class="ours">0.592</td><td class="ours">0.592</td><td class="ours pending">Pending</td><td>0.578</td><td>0.636</td><td>0.688</td><td>0.725</td><td>0.693</td></tr>
-            <tr><th scope="row">HellaSwag</th><td class="ours">0.277</td><td class="ours">0.283</td><td class="ours">0.283</td><td class="ours pending">Pending</td><td>0.275</td><td>0.312</td><td>0.438</td><td>0.565</td><td>0.512</td></tr>
-            <tr><th scope="row">WinoGrande</th><td class="ours">0.527</td><td class="ours">0.510</td><td class="ours">0.503</td><td class="ours pending">Pending</td><td>0.502</td><td>0.530</td><td>0.550</td><td>0.582</td><td>0.593</td></tr>
-            <tr><th scope="row">SciQ</th><td class="ours">0.662</td><td class="ours">0.657</td><td class="ours">0.600</td><td class="ours pending">Pending</td><td>0.560</td><td>0.682</td><td>0.762</td><td>0.638</td><td>0.903</td></tr>
-            <tr><th scope="row">OpenBookQA</th><td class="ours">0.264</td><td class="ours">0.256</td><td class="ours">0.264</td><td class="ours pending">Pending</td><td class="na">—</td><td class="na">—</td><td class="na">—</td><td class="na">—</td><td class="na">—</td></tr>
-            <tr><th scope="row">LAMBADA</th><td class="ours">0.166</td><td class="ours">0.185</td><td class="ours">0.179</td><td class="ours pending">Pending</td><td class="na">—</td><td class="na">—</td><td class="na">—</td><td class="na">—</td><td class="na">—</td></tr>
-            <tr><th scope="row">MMLU</th><td class="ours">0.230</td><td class="ours">0.233</td><td class="ours">0.215</td><td class="ours pending">Pending</td><td>0.233</td><td>0.232</td><td>0.234</td><td>0.239</td><td>0.468</td></tr>
+            <tr><th scope="row">ARC-Easy</th><td class="ours">0.416</td><td class="ours">0.410</td><td class="ours">0.383</td><td class="ours">0.381</td><td>0.369</td><td>0.406</td><td>0.522</td><td>0.531</td><td>0.590</td></tr>
+            <tr><th scope="row">ARC-Challenge</th><td class="ours">0.222</td><td class="ours">0.209</td><td class="ours">0.227</td><td class="ours">0.225</td><td>0.206</td><td>0.224</td><td>0.278</td><td>0.341</td><td>0.347</td></tr>
+            <tr><th scope="row">PIQA</th><td class="ours">0.594</td><td class="ours">0.592</td><td class="ours">0.592</td><td class="ours">0.594</td><td>0.578</td><td>0.636</td><td>0.688</td><td>0.725</td><td>0.693</td></tr>
+            <tr><th scope="row">HellaSwag</th><td class="ours">0.277</td><td class="ours">0.283</td><td class="ours">0.283</td><td class="ours">0.279</td><td>0.275</td><td>0.312</td><td>0.438</td><td>0.565</td><td>0.512</td></tr>
+            <tr><th scope="row">WinoGrande</th><td class="ours">0.527</td><td class="ours">0.510</td><td class="ours">0.503</td><td class="ours">0.498</td><td>0.502</td><td>0.530</td><td>0.550</td><td>0.582</td><td>0.593</td></tr>
+            <tr><th scope="row">SciQ</th><td class="ours">0.662</td><td class="ours">0.657</td><td class="ours">0.600</td><td class="ours">0.594</td><td>0.560</td><td>0.682</td><td>0.762</td><td>0.638</td><td>0.903</td></tr>
+            <tr><th scope="row">OpenBookQA</th><td class="ours">0.264</td><td class="ours">0.256</td><td class="ours">0.264</td><td class="ours">0.260</td><td class="na">—</td><td class="na">—</td><td class="na">—</td><td class="na">—</td><td class="na">—</td></tr>
+            <tr><th scope="row">LAMBADA</th><td class="ours">0.166</td><td class="ours">0.185</td><td class="ours">0.179</td><td class="ours">0.181</td><td class="na">—</td><td class="na">—</td><td class="na">—</td><td class="na">—</td><td class="na">—</td></tr>
+            <tr><th scope="row">MMLU</th><td class="ours">0.230</td><td class="ours">0.233</td><td class="ours">0.215</td><td class="ours">0.223</td><td>0.233</td><td>0.232</td><td>0.234</td><td>0.239</td><td>0.468</td></tr>
           </tbody>
         </table>
       </div>
-      <p class="tableNote">1,000 examples per task (OpenBookQA 500); length-normalised accuracy where the harness computes one, last-word accuracy for LAMBADA. — : not run yet for that model. Chat is filled in when its phase ends.</p>
+      <p class="tableNote">1,000 examples per task (OpenBookQA 500); length-normalised accuracy where the harness computes one, last-word accuracy for LAMBADA. Chat is the released checkpoint, step 250 of the preference run; its scores are within 0.01 of Instruct's on every task, so preference training cost no knowledge. — : not run yet for that model.</p>
     </div>
 
     <div class="subLead" data-reveal>
@@ -982,7 +1056,9 @@ logits = model(mx.array([tok.encode("The history of the Roman Empire").ids]))</c
       <p>IFEval is the one where Instruct comes close: 0.159 prompt-level strict and 0.318 instruction-level loose, against 0.214
         and 0.361 for SmolLM2-135M-Instruct. The reasoning and code suites are essentially at zero; HumanEval at 0.061 is ten of
         164 problems. The one area where it leads is the persona: it states 40% of the facts about itself that only its
-        training data contain, where every public model states none.</p>
+        training data contain, where every public model states none. Chat (step 250) changes little of this: it is a few
+        points better on IFEval, GSM8K and the letter questions and states more of its system prompt, at the same
+        zero-shot and code scores.</p>
     </div>
     <div class="tables2" style="grid-template-columns:1.4fr 1fr">
       <div class="tableBlock" data-reveal>
@@ -991,30 +1067,61 @@ logits = model(mx.array([tok.encode("The history of the Roman Empire").ids]))</c
             <caption class="srOnly">Fine-tuned models: chat bits per byte and generation benchmarks</caption>
             <thead><tr><th scope="col"></th><th scope="col" class="ours">Instruct</th><th scope="col" class="ours">Chat</th><th scope="col">SmolLM2-135M-I</th><th scope="col">SmolLM2-360M-I</th><th scope="col">Qwen3.5-0.8B</th></tr></thead>
             <tbody>
-              <tr><th scope="row">Chat bits per byte ↓</th><td class="ours">0.648</td><td class="ours pending">Pending</td><td>0.590</td><td>0.497</td><td>0.337</td></tr>
-              <tr class="rule"><th scope="row">GSM8K</th><td class="ours">0.012</td><td class="ours pending">Pending</td><td>0.030</td><td>0.092</td><td>0.498</td></tr>
-              <tr><th scope="row">MATH-500</th><td class="ours">0.000</td><td class="ours pending">Pending</td><td class="na">—</td><td class="na">—</td><td class="na">—</td></tr>
-              <tr><th scope="row">HumanEval, pass@1</th><td class="ours">0.061</td><td class="ours pending">Pending</td><td class="na">—</td><td class="na">—</td><td class="na">—</td></tr>
-              <tr><th scope="row">HumanEval+, pass@1</th><td class="ours">0.061</td><td class="ours pending">Pending</td><td class="na">—</td><td class="na">—</td><td class="na">—</td></tr>
-              <tr><th scope="row">MBPP, pass@1</th><td class="ours">0.026</td><td class="ours pending">Pending</td><td class="na">—</td><td class="na">—</td><td class="na">—</td></tr>
-              <tr><th scope="row">MBPP+, pass@1</th><td class="ours">0.021</td><td class="ours pending">Pending</td><td class="na">—</td><td class="na">—</td><td class="na">—</td></tr>
-              <tr><th scope="row">IFEval, prompt strict</th><td class="ours">0.159</td><td class="ours pending">Pending</td><td>0.214</td><td>0.316</td><td>0.514</td></tr>
-              <tr><th scope="row">IFEval, instruction loose</th><td class="ours">0.318</td><td class="ours pending">Pending</td><td>0.361</td><td>0.451</td><td>0.673</td></tr>
-              <tr class="rule"><th scope="row">MMLU, generated letter</th><td class="ours">0.195</td><td class="ours pending">Pending</td><td class="na">—</td><td class="na">—</td><td class="na">—</td></tr>
-              <tr><th scope="row">ARC-Challenge, generated letter</th><td class="ours">0.149</td><td class="ours pending">Pending</td><td class="na">—</td><td class="na">—</td><td class="na">—</td></tr>
-              <tr><th scope="row">Persona, given facts</th><td class="ours">0.33</td><td class="ours pending">Pending</td><td>0.08</td><td>0.58</td><td>1.00</td></tr>
-              <tr><th scope="row">Persona, learned facts</th><td class="ours best">0.40</td><td class="ours pending">Pending</td><td>0.00</td><td>0.00</td><td>0.00</td></tr>
+              <tr><th scope="row">Chat bits per byte ↓</th><td class="ours">0.648</td><td class="ours">0.651</td><td>0.590</td><td>0.497</td><td>0.337</td></tr>
+              <tr class="rule"><th scope="row">GSM8K</th><td class="ours">0.012</td><td class="ours">0.020</td><td>0.030</td><td>0.092</td><td>0.498</td></tr>
+              <tr><th scope="row">MATH-500</th><td class="ours">0.000</td><td class="ours">0.000</td><td>0.000</td><td class="na">—</td><td class="na">—</td></tr>
+              <tr><th scope="row">HumanEval, pass@1</th><td class="ours">0.061</td><td class="ours">0.055</td><td>0.116</td><td class="na">—</td><td class="na">—</td></tr>
+              <tr><th scope="row">HumanEval+, pass@1</th><td class="ours">0.061</td><td class="ours">0.055</td><td>0.110</td><td class="na">—</td><td class="na">—</td></tr>
+              <tr><th scope="row">MBPP, pass@1</th><td class="ours">0.026</td><td class="ours">0.032</td><td>0.104</td><td class="na">—</td><td class="na">—</td></tr>
+              <tr><th scope="row">MBPP+, pass@1</th><td class="ours">0.021</td><td class="ours">0.034</td><td>0.111</td><td class="na">—</td><td class="na">—</td></tr>
+              <tr><th scope="row">IFEval, prompt strict</th><td class="ours">0.159</td><td class="ours">0.173</td><td>0.214</td><td>0.316</td><td>0.514</td></tr>
+              <tr><th scope="row">IFEval, instruction loose</th><td class="ours">0.318</td><td class="ours">0.337</td><td>0.361</td><td>0.451</td><td>0.673</td></tr>
+              <tr class="rule"><th scope="row">MMLU, generated letter</th><td class="ours">0.195</td><td class="ours">0.243</td><td>0.249</td><td class="na">—</td><td class="na">—</td></tr>
+              <tr><th scope="row">ARC-Challenge, generated letter</th><td class="ours">0.149</td><td class="ours">0.196</td><td>0.279</td><td class="na">—</td><td class="na">—</td></tr>
+              <tr><th scope="row">Persona, given facts</th><td class="ours">0.33</td><td class="ours">0.42</td><td>0.08</td><td>0.58</td><td>1.00</td></tr>
+              <tr><th scope="row">Persona, learned facts</th><td class="ours best">0.40</td><td class="ours">0.33</td><td>0.00</td><td>0.00</td><td>0.00</td></tr>
             </tbody>
           </table>
         </div>
-        <p class="tableNote">Greedy, at most 512 new tokens, zero-shot through each model's chat template. Chat bits per byte: mean over four held-out UltraData-SFT sources (lower is better). Generated code runs in a macOS sandbox without network access. On MMLU and ARC-Challenge Instruct gives a valid letter for only 76% and 65% of the questions, so both scores are below chance. Persona: 27 held-out questions; “given” facts are in the system prompt, “learned” ones only in the training data. A 13-gram contamination check of the fine-tuning data found no GSM8K or MMLU question; IFEval's flagged prompts are constraint wordings, and Instruct scores the same on them (0.164) as on the rest (0.158). — : not run yet.</p>
+        <p class="tableNote">Greedy, at most 512 new tokens, zero-shot through each model's chat template. Chat bits per byte: mean over four held-out UltraData-SFT sources (lower is better). Generated code runs in a macOS sandbox without network access. On MMLU and ARC-Challenge Instruct gives a valid letter for only 76% and 65% of the questions, so both scores are below chance. Persona: 27 held-out questions; “given” facts are in the system prompt, “learned” ones only in the training data. A 13-gram contamination check of the fine-tuning data found no GSM8K or MMLU question; IFEval's flagged prompts are constraint wordings, and Instruct scores the same on them (0.164) as on the rest (0.158). Chat is step 250. — : not run (SmolLM2-360M-Instruct and Qwen3.5-0.8B were left out of the MATH-500, code and letter suites to save time).</p>
       </div>
       <figure class="fig" data-reveal>
         <a class="plate" href="assets/img/bench_size.webp" target="_blank" rel="noreferrer">
           <img src="assets/img/bench_size.webp" width="2000" height="2002" loading="lazy" alt="Benchmark scores against parameter count on a log scale for the Omoikane stages and the comparison models.">
         </a>
-        <figcaption><b>Figure 16</b>Benchmark scores against parameter count (log scale): the stages of Omoikane-50M-A27M (coloured, at its 48.3M total parameters) and the comparison models (grey; filled: chat models, open: base models). Horizontal lines: chance level.</figcaption>
+        <figcaption><b>Figure 17</b>Benchmark scores against parameter count (log scale): the stages of Omoikane-50M-A27M (coloured, at its 48.3M total parameters) and the comparison models (grey; filled: chat models, open: base models). Horizontal lines: chance level. Drawn before the Chat phase was benchmarked, so Chat is not in it yet.</figcaption>
       </figure>
+    </div>
+
+    <div class="subLead" data-reveal>
+      <span>Contamination</span>
+      <h3>Were the answers <em>in the training data?</em></h3>
+      <p>Every item the generation benchmarks score was searched for in the fine-tuning data: all turns of the SFT mixture and
+        every preference prompt with its reference answer. An item counts as contaminated when one of its 13-word spans
+        (lower-cased words) occurs in a training document; items of 8 to 12 words count only when they occur whole, and
+        shorter ones are not checked. GSM8K and MMLU are clean. IFEval has the most overlap, all of it the wording of
+        constraints, because the constraint subset of Smol-SmolTalk phrases its instructions the way IFEval does; Instruct
+        scores the same on the 61 flagged prompts (0.164 prompt-level strict) as on the other 449 (0.158), so all items are
+        reported.</p>
+    </div>
+    <div class="tableBlock" data-reveal>
+      <div class="tableWrap">
+        <table class="report">
+          <caption class="srOnly">Benchmark items found in the fine-tuning data</caption>
+          <thead><tr><th scope="col">Suite</th><th scope="col">Items</th><th scope="col">Not checked (&lt; 8 words)</th><th scope="col">In the SFT mixture</th><th scope="col">In the preference prompts</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">GSM8K</th><td>500</td><td>0</td><td class="best">0</td><td class="best">0</td></tr>
+            <tr><th scope="row">MATH-500</th><td>500</td><td>13</td><td>8</td><td>10</td></tr>
+            <tr><th scope="row">HumanEval</th><td>164</td><td>0</td><td>1</td><td>0</td></tr>
+            <tr><th scope="row">MBPP</th><td>500</td><td>5</td><td>1</td><td>0</td></tr>
+            <tr><th scope="row">MBPP+</th><td>378</td><td>2</td><td>3</td><td>0</td></tr>
+            <tr><th scope="row">IFEval</th><td>541</td><td>0</td><td>61</td><td>53</td></tr>
+            <tr><th scope="row">MMLU</th><td>1,000</td><td>80</td><td class="best">0</td><td class="best">0</td></tr>
+            <tr><th scope="row">ARC-Challenge</th><td>1,000</td><td>51</td><td>1</td><td>1</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="tableNote">The few hits in HumanEval, MBPP, MBPP+ and ARC-Challenge are stock phrasings such as “write a python function to find the minimum of two numbers”; MATH-500's are mostly Asymptote drawing commands and set phrases, plus a few problem statements among the preference prompts.</p>
     </div>
   </section>
 
@@ -1114,7 +1221,7 @@ logits = model(mx.array([tok.encode("The history of the Roman Empire").ids]))</c
         <a class="plate" href="assets/img/ctx_results.webp" target="_blank" rel="noreferrer">
           <img src="assets/img/ctx_results.webp" width="2000" height="798" loading="lazy" alt="Loss by position on 4,096-token windows for Base and Base-4K, and passkey accuracy by context length and depth.">
         </a>
-        <figcaption><b>Figure 17</b>Base and Base-4K at their own rotary bases (10⁵ and 2×10⁶). Left: loss by position on long single documents (filled) and packed windows (open); the vertical line marks Base's training length. Right: passkey accuracy by context length and depth of the key, 10 keys per cell.</figcaption>
+        <figcaption><b>Figure 18</b>Base and Base-4K at their own rotary bases (10⁵ and 2×10⁶). Left: loss by position on long single documents (filled) and packed windows (open); the vertical line marks Base's training length. Right: passkey accuracy by context length and depth of the key, 10 keys per cell.</figcaption>
       </figure>
       <div class="tableBlock" data-reveal style="margin-top:0">
         <div class="tableTitle"><h4>Base against Base-4K</h4><span>Long single documents, nats/token</span></div>
@@ -1207,7 +1314,7 @@ logits = model(mx.array([tok.encode("The history of the Roman Empire").ids]))</c
           <div><span>05</span><div><h3>A decay to a tenth</h3><p>Base's learning rate decayed to a tenth of its peak, not to zero, and its validation loss was still falling when the run ended; at about 52 tokens per parameter it may have left some loss on the table.</p></div></div>
           <div><span>06</span><div><h3>A small tokenizer fitted to one sample</h3><p>The 16k tokenizer needs 4.7% more tokens than a 131k general-purpose one on its held-out sample; text unlike the sample, such as other languages, has not been measured. The comparison with 32k is one 10M-token run per design, and a longer run might favour the larger vocabulary.</p></div></div>
           <div><span>07</span><div><h3>One hardware platform</h3><p>Throughput is measured only on an Apple M4; CUDA throughput with the Triton GDN kernels has not been measured.</p></div></div>
-          <div><span>08</span><div><h3>An external judge</h3><p>The Chat phase depends on a cloud-served decision model whose behaviour can be probed but not inspected, and a rubric reward can be exploited in ways a short probe does not reveal.</p></div></div>
+          <div><span>08</span><div><h3>An external judge</h3><p>The Chat phase depends on a cloud-served decision model whose behaviour can be probed but not inspected, and a rubric reward can be exploited in ways a short probe does not reveal. The main run was: its reward rose by rewarding ever shorter replies, so the released Chat model is a hand-picked intermediate checkpoint (step 250), not the end of the run.</p></div></div>
         </div>
       </div>
     </div>
