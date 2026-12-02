@@ -234,3 +234,50 @@
 @media (prefers-reduced-motion: reduce) {
   .vzPulse, .vzCacheTag.pop::after { transition: none; animation: none; }
 }
+
+/* ---------- 5. inside each block (SVG dataflow) ---------- */
+.vzBlocks { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 60px); align-items: start; }
+.fWrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.fWrap svg { display: block; width: 100%; min-width: 620px; height: auto; font-family: var(--font-sans); }
+.fN { --c: var(--dense); opacity: .5; transition: opacity .35s; }
+.fN.gdn, .fN.state { --c: var(--gdn); }
+.fN.mla, .fN.cache { --c: var(--mla); }
+.fN.moe { --c: var(--moe); }
+.fN.gate { --c: var(--mtp); }
+.fN.io { --c: var(--vz-text); }
+.fN .box { fill: color-mix(in srgb, var(--c) 7%, transparent); stroke: color-mix(in srgb, var(--c) 45%, transparent); stroke-width: 1.2; transition: fill .35s, stroke .35s; }
+.fN.dashed .box { stroke-dasharray: 5 5; }
+.fN.done { opacity: .85; }
+.fN.on { opacity: 1; }
+.fN.on .box { fill: color-mix(in srgb, var(--c) 20%, transparent); stroke: var(--c); stroke-width: 1.8; filter: drop-shadow(0 0 9px color-mix(in srgb, var(--c) 70%, transparent)); }
+.fT { fill: var(--vz-text); font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+.fS { fill: var(--vz-muted); font-size: 11.5px; }
+.mSmall { font-size: 12px; }
+.fE { fill: none; stroke: rgba(242,234,220,.2); stroke-width: 1.5; transition: stroke .35s; }
+.fE.done { stroke: rgba(242,234,220,.42); }
+.fE.dashed { stroke-dasharray: 4 5; }
+.fE.on { stroke: var(--c); stroke-width: 2; stroke-dasharray: 7 6; animation: f-flow .8s linear infinite; }
+@keyframes f-flow { to { stroke-dashoffset: -26; } }
+.fArrow.dim { fill: rgba(242,234,220,.4); }
+.fArrow.on { fill: var(--vz-text); }
+.fP { fill: #fff7e8; filter: drop-shadow(0 0 5px var(--c)) drop-shadow(0 0 2px var(--c)); }
+.mTok, .mTrack, .mChip, .mExp { fill: rgba(242,234,220,.07); stroke: rgba(242,234,220,.16); stroke-width: 1; transition: fill .4s, stroke .4s; }
+.mTok.lit { fill: color-mix(in srgb, var(--gdn) 35%, transparent); stroke: var(--gdn); }
+.mTok.now { fill: var(--gdn); }
+.mFill { transition: width .5s, height .5s, y .5s, fill .3s, opacity .3s; }
+.mFill.gate { fill: var(--mtp); }
+.mFill.mla { fill: var(--mla); }
+.mFill.moe { fill: rgba(242,234,220,.55); }
+.mFill.moe.pick { fill: var(--moe); }
+.mFill.moe.dim { opacity: .3; }
+.mRow { opacity: 0; transition: opacity .4s, fill .4s; }
+.mRow.on { opacity: 1; }
+.mRow.lat { fill: color-mix(in srgb, var(--mla) 55%, transparent); }
+.mRow.rope { fill: #ffd2b8; }
+.mRow.new { fill: #fff7e8; }
+.mChip.pick, .mExp.pick { fill: color-mix(in srgb, var(--moe) 30%, transparent); stroke: var(--moe); }
+.mW { fill: var(--moe); font-weight: 600; }
+.vzTab[aria-pressed="true"] { background: var(--tc, var(--mla)) !important; border-color: var(--tc, var(--mla)) !important; color: #201c18 !important; }
+.vzBlock.vzLink { cursor: pointer; }
+.vzBlock.vzLink:hover { opacity: 1; border-color: var(--c); }
+@media (max-width: 1100px) { .vzBlocks { grid-template-columns: 1fr; } }

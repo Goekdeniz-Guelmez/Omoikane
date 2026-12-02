@@ -401,8 +401,8 @@ logits = model(mx.array([tok.encode("The history of the Roman Empire").ids]))</c
     <div class="sectionLead" data-reveal>
       <span>Inside the model</span>
       <h2 id="inside-title">When, where<br><em>and how.</em></h2>
-      <p>Four animations drawn to the model's real shapes and counts: one token's forward pass through the ten layers,
-        what the decoding cache holds as the context grows, how a Gated DeltaNet head forgets and overwrites, and how the
+      <p>Five animations drawn to the model's real shapes and counts: one token's forward pass through the ten layers,
+        each block op by op, what the decoding cache holds as the context grows, how a Gated DeltaNet head forgets and overwrites, and how the
         router sends a token to four of sixteen experts. Each plays while it is on screen; pause it, step through it with
         the arrows, or click the timeline.</p>
     </div>
@@ -414,22 +414,29 @@ logits = model(mx.array([tok.encode("The history of the Roman Empire").ids]))</c
       <p class="vzNote">Shapes, parameter counts and cache sizes are the model's (L is the sequence length). The words and the experts chosen are examples, not outputs of the model.</p>
     </div>
 
+
     <div class="vizPanel" data-reveal>
-      <div class="vzHead"><div><span>02 · Decoding</span><h3>What the cache holds <em>as the context grows.</em></h3>
+      <div class="vzHead"><div><span>02 · Inside each block</span><h3>Gated DeltaNet, MLA <em>and the experts.</em></h3>
+        <p>The three blocks op by op, the way one token flows through them. Click a block in the forward pass above to open it here.</p></div></div>
+      <div data-viz="blocks"><p class="vzFallback">This animation needs JavaScript; Figures 3 to 5 above show the same blocks.</p></div>
+      <p class="vzNote">Operations, shapes and parameter counts are the model's (per block they add up to 746,572, 550,176 and 3,766,288). The values in the small visuals — the six head states, the cache rows, the attention weights, the router scores — are illustrative.</p>
+    </div>
+    <div class="vizPanel" data-reveal>
+      <div class="vzHead"><div><span>03 · Decoding</span><h3>What the cache holds <em>as the context grows.</em></h3>
         <p>Every generated token adds to the cache of an attention layer. A Gated DeltaNet layer folds it into a state that never grows.</p></div></div>
       <div data-viz="cache"><p class="vzFallback">This animation needs JavaScript.</p></div>
       <p class="vzNote">Computed from the configuration, in numbers held per sequence. A GDN layer keeps a 6 × 64 × 64 state and the last 3 inputs of its width-4 convolution over 1,152 channels: 28,032 numbers whatever the length. An MLA layer caches its 96-number latent and 16-number rotary key, 112 numbers per token. Multi-head attention with the same heads would cache keys and values, 2 × 6 × 64 = 768 numbers per token, in every layer.</p>
     </div>
 
     <div class="vizPanel" data-reveal>
-      <div class="vzHead"><div><span>03 · Gated delta rule</span><h3>Learning <em>when to forget.</em></h3>
+      <div class="vzHead"><div><span>04 · Gated delta rule</span><h3>Learning <em>when to forget.</em></h3>
         <p>One head's state, token by token: decay by α, recall what the key holds, write the correction with strength β.</p></div></div>
       <div data-viz="delta"><p class="vzFallback">This animation needs JavaScript.</p></div>
       <p class="vzNote">A toy head computed live: an 8 × 8 state, three unit-norm keys and hand-picked gates. Orange cells are positive, blue negative. In the model each GDN layer has 6 heads with a 64 × 64 state, and α and β are computed from every token.</p>
     </div>
 
     <div class="vizPanel" data-reveal>
-      <div class="vzHead"><div><span>04 · Routing</span><h3>Four of <em>sixteen experts.</em></h3>
+      <div class="vzHead"><div><span>05 · Routing</span><h3>Four of <em>sixteen experts.</em></h3>
         <p>Sigmoid scores, the best 2 of 4 groups, the top 4 experts, the shared expert, and the bias that evens out the load.</p></div></div>
       <div data-viz="moe"><p class="vzFallback">This animation needs JavaScript.</p></div>
       <p class="vzNote">The router scores are simulated, with group 1 made popular on purpose, and the bias step is exaggerated so that balancing shows within a few windows (pre-training uses 3 × 10⁻³ per optimiser step). Groups, top-4 selection, the shared expert, the weights and the update rule are the model's.</p>
