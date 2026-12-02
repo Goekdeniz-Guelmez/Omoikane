@@ -430,7 +430,7 @@
     for (i = 0; i < logits.length; i++) z += Math.exp(logits[i] - mx);
     return best.map(function (b) { return { id: b[0], p: Math.exp(b[1] - mx) / z }; });
   }
-  // opts: temperature (0 = greedy), topK, topP, repetitionPenalty, seen (Set of earlier ids), random()
+  // opts: temperature (0 = greedy), topK, topP, minP, repetitionPenalty, seen (Set of ids the penalty applies to), random()
   function sample(logits, opts) {
     var V = logits.length, l = new Float32Array(logits), i;
     var rp = opts.repetitionPenalty || 1;
@@ -449,6 +449,13 @@
       var c = 0, keep = 0;
       while (keep < p.length) { c += p[keep]; keep++; if (c >= opts.topP) break; }
       cand = cand.slice(0, keep); p = p.slice(0, keep);
+      z = p.reduce(function (a, b) { return a + b; }, 0);
+      p = p.map(function (x) { return x / z; });
+    }
+    if (opts.minP > 0) {   // min-p: drop candidates less likely than minP times the most likely one
+      var floor = opts.minP * p[0], m = 1;
+      while (m < p.length && p[m] >= floor) m++;
+      cand = cand.slice(0, m); p = p.slice(0, m);
       z = p.reduce(function (a, b) { return a + b; }, 0);
       p = p.map(function (x) { return x / z; });
     }

@@ -130,7 +130,9 @@ async function generate(m) {
     ids.forEach(function (x) { session.ids.push(x); });
   }
   post({ type: "started", id: m.id, promptTokens: ids.length, prefillMs: pre.ms, context: st.pos });
-  var logits = pre.logits, seen = new Set(session.ids), random = E.rng((Math.random() * 4294967296) >>> 0);
+  // the repetition penalty covers this reply's own tokens only: penalising the whole context (as transformers'
+  // generate() does) also penalises the JOSIE persona in the system prompt, and the model then invents names
+  var logits = pre.logits, seen = new Set(), random = E.rng((Math.random() * 4294967296) >>> 0);
   var dec = tok.streamDecoder(true), n = 0, t0 = performance.now(), reason = "length", max = Math.max(1, p.maxTokens || 128);
   while (n < max) {
     await yieldNow();

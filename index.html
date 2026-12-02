@@ -265,10 +265,10 @@
             <div class="pgProgress" hidden><b></b></div>
             <p class="pgStatus" aria-live="polite"></p>
             <div class="pgSet">
-              <label>Temperature <output></output><input type="range" name="temperature" min="0" max="1.5" step="0.05" value="0.7"></label>
+              <label>Temperature <output></output><input type="range" name="temperature" min="0" max="1.5" step="0.05" value="0.5"></label>
               <label>Top-p <output></output><input type="range" name="topP" min="0.05" max="1" step="0.05" value="0.9"></label>
               <label>Top-k <output></output><input type="range" name="topK" min="0" max="200" step="5" value="0"></label>
-              <label>Repetition penalty <output></output><input type="range" name="repetitionPenalty" min="1" max="1.5" step="0.05" value="1.1"></label>
+              <label>Repetition penalty <output></output><input type="range" name="repetitionPenalty" min="1" max="1.5" step="0.05" value="1.15"></label>
               <label>Max new tokens <output></output><input type="range" name="maxTokens" min="32" max="768" step="32" value="256"></label>
               <label class="pgArea">Extra system instruction<textarea name="system" rows="2" placeholder="Added after the JOSIE persona (optional)"></textarea></label>
             </div>
@@ -281,7 +281,7 @@
           </aside>
         </div>
       </div>
-      <p class="pgFoot">Defaults follow the model cards: temperature 0.8 and top-p 0.95 for the base models, 0.7, 0.9 and a repetition penalty of 1.1 for Instruct (greedy decoding loops). The cache line counts what the model keeps between tokens: the fixed Gated DeltaNet states plus 112 numbers per token in each MLA layer.</p>
+      <p class="pgFoot">Chat defaults come from an evaluation of 1,260 sampled replies of Instruct: temperature 0.5, top-p 0.9 and a repetition penalty of 1.15 on the reply's own tokens. Penalising the whole context instead, as transformers' <code>generate()</code> does, also penalises the JOSIE persona in the system prompt: with the model card's settings (0.7, 0.9, 1.1) Instruct said it was JOSIE in 38% of its answers about itself and made up another name in 42%; with these, 94% and 8%. Base models: temperature 0.8 and top-p 0.95, as on their cards. The cache line counts what the model keeps between tokens: the fixed Gated DeltaNet states plus 112 numbers per token in each MLA layer.</p>
     </div>
   </section>
 
@@ -317,7 +317,7 @@ from mlx_vlm import load, stream_generate, apply_chat_template
 model, processor = load("Goekdeniz-Guelmez/Omoikane-50M-A27M-Instruct", trust_remote_code=False)
 prompt = apply_chat_template(processor, model.config, "Who are you?")
 for r in stream_generate(model, processor, prompt, max_tokens=256,
-                         temperature=0.7, top_p=0.9, repetition_penalty=1.1):
+                         temperature=0.5, top_p=0.9, repetition_penalty=1.15):
     print(r.text, end="", flush=True)</code></pre>
 <pre id="code-vlm-base" role="tabpanel" aria-labelledby="tab-vlm-base" hidden><code># pip install -U "mlx-vlm>=0.8.2"
 from mlx_vlm import load, stream_generate
@@ -326,19 +326,22 @@ model, processor = load("Goekdeniz-Guelmez/Omoikane-50M-A27M-Base", trust_remote
 for r in stream_generate(model, processor, "The history of the Roman Empire",
                          max_tokens=64, temperature=0.8, top_p=0.95):
     print(r.text, end="", flush=True)</code></pre>
-<pre id="code-instruct" role="tabpanel" aria-labelledby="tab-instruct" hidden><code>from transformers import AutoModelForCausalLM, AutoTokenizer
+<pre id="code-instruct" role="tabpanel" aria-labelledby="tab-instruct" hidden><code>from transformers import AutoModelForCausalLM, AutoTokenizer, LogitsProcessorList, RepetitionPenaltyLogitsProcessor
 
 repo = "Goekdeniz-Guelmez/Omoikane-50M-A27M-Instruct"
-tok = AutoTokenizer.from_pretrained(repo)
+tok = AutoTokenizer.from_pretrained(repo, trust_remote_code=True)
 model = AutoModelForCausalLM.from_pretrained(repo, trust_remote_code=True)
 msgs = [{"role": "user", "content": "Who are you?"}]
-ids = tok.apply_chat_template(msgs, add_generation_prompt=True, return_tensors="pt")
-out = model.generate(ids, max_new_tokens=256, do_sample=True, temperature=0.7, top_p=0.9, repetition_penalty=1.1)
+ids = tok.apply_chat_template(msgs, add_generation_prompt=True, return_tensors="pt", return_dict=True)["input_ids"]
+# penalise repeats in the reply only: generate(repetition_penalty=...) would also penalise the JOSIE system prompt
+rep = RepetitionPenaltyLogitsProcessor(1.15, prompt_ignore_length=ids.shape[1])
+out = model.generate(ids, max_new_tokens=256, do_sample=True, temperature=0.5, top_p=0.9,
+                     logits_processor=LogitsProcessorList([rep]))
 print(tok.decode(out[0, ids.shape[1]:], skip_special_tokens=True))</code></pre>
 <pre id="code-base" role="tabpanel" aria-labelledby="tab-base" hidden><code>from transformers import AutoModelForCausalLM, AutoTokenizer
 
 repo = "Goekdeniz-Guelmez/Omoikane-50M-A27M-Base"
-tok = AutoTokenizer.from_pretrained(repo)
+tok = AutoTokenizer.from_pretrained(repo, trust_remote_code=True)
 model = AutoModelForCausalLM.from_pretrained(repo, trust_remote_code=True)
 ids = tok("The history of the Roman Empire", return_tensors="pt").input_ids
 out = model.generate(ids, max_new_tokens=60, do_sample=True, temperature=0.8, top_p=0.95)
