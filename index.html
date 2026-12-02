@@ -93,7 +93,7 @@
           <a href="https://huggingface.co/Goekdeniz-Guelmez/Omoikane-50M-A27M-Base" target="_blank" rel="noreferrer">Base on Hugging Face <span>↗</span></a>
           <a href="https://huggingface.co/Goekdeniz-Guelmez/Omoikane-50M-A27M-Instruct" target="_blank" rel="noreferrer">Instruct on Hugging Face <span>↗</span></a>
           <a href="#playground">Try it in your browser <span>↓</span></a>
-          <a href="#usage">Run it with transformers or MLX <span>↓</span></a>
+          <a href="#usage">Run it with mlx-vlm or transformers <span>↓</span></a>
           <a data-report-link="open" aria-disabled="true" target="_blank" rel="noreferrer"><span class="whenReady">Read the technical report</span><span class="whenPending">Technical report</span> <span><span class="whenReady">↗</span><span class="whenPending">Coming soon</span></span></a>
         </div>
       </div>
@@ -291,21 +291,42 @@
       <div>
         <div class="subLead" style="margin:0 0 26px;display:block"><span>Usage</span></div>
         <h2 id="usage-title" class="srOnly">Usage</h2>
-        <p>Every repository ships <code class="inline">modeling_omoikane.py</code> for transformers and
+        <p><a href="https://github.com/Neywa-Labs/mlx-vlm/pull/2837" target="_blank" rel="noreferrer"><code class="inline">mlx-vlm</code></a>
+          runs Omoikane natively from version 0.8.2 (<code class="inline">pip install -U mlx-vlm</code>), straight from the
+          Hugging Face repositories. Use its Python API for the base models: its command line always applies the chat
+          template. Support in <code class="inline">mlx-lm</code> is
+          <a href="https://github.com/ml-explore/mlx-lm/pull/2109" target="_blank" rel="noreferrer">in review</a>.</p>
+        <p>Every repository also ships <code class="inline">modeling_omoikane.py</code> for transformers (custom code) and
           <code class="inline">modeling_omoikane_mlx.py</code>, the MLX training implementation, which needs only
-          <code class="inline">mlx</code> and <code class="inline">tokenizers</code>. Both load the same
-          <code class="inline">model.safetensors</code>; on a sample text they agree on the loss to about 0.002 nats. It is
-          not an <code class="inline">mlx-lm</code> model type.</p>
+          <code class="inline">mlx</code> and <code class="inline">tokenizers</code>. All of them load the same
+          <code class="inline">model.safetensors</code>.</p>
         <p>Instruct uses ChatML and always inserts the JOSIE system prompt. Sample with a repetition penalty: greedy decoding loops.</p>
       </div>
       <div>
         <div class="tabList" role="tablist" aria-label="Usage examples">
-          <button role="tab" id="tab-instruct" aria-controls="code-instruct" aria-selected="true">Instruct · transformers</button>
+          <button role="tab" id="tab-vlm-instruct" aria-controls="code-vlm-instruct" aria-selected="true">Instruct · mlx-vlm</button>
+          <button role="tab" id="tab-vlm-base" aria-controls="code-vlm-base" aria-selected="false" tabindex="-1">Base · mlx-vlm</button>
+          <button role="tab" id="tab-instruct" aria-controls="code-instruct" aria-selected="false" tabindex="-1">Instruct · transformers</button>
           <button role="tab" id="tab-base" aria-controls="code-base" aria-selected="false" tabindex="-1">Base · transformers</button>
-          <button role="tab" id="tab-mlx" aria-controls="code-mlx" aria-selected="false" tabindex="-1">Base · MLX</button>
+          <button role="tab" id="tab-mlx" aria-controls="code-mlx" aria-selected="false" tabindex="-1">Base · repo MLX code</button>
         </div>
         <div class="codePanel">
-<pre id="code-instruct" role="tabpanel" aria-labelledby="tab-instruct"><code>from transformers import AutoModelForCausalLM, AutoTokenizer
+<pre id="code-vlm-instruct" role="tabpanel" aria-labelledby="tab-vlm-instruct"><code># pip install -U "mlx-vlm>=0.8.2"
+from mlx_vlm import load, stream_generate, apply_chat_template
+
+model, processor = load("Goekdeniz-Guelmez/Omoikane-50M-A27M-Instruct", trust_remote_code=False)
+prompt = apply_chat_template(processor, model.config, "Who are you?")
+for r in stream_generate(model, processor, prompt, max_tokens=256,
+                         temperature=0.7, top_p=0.9, repetition_penalty=1.1):
+    print(r.text, end="", flush=True)</code></pre>
+<pre id="code-vlm-base" role="tabpanel" aria-labelledby="tab-vlm-base" hidden><code># pip install -U "mlx-vlm>=0.8.2"
+from mlx_vlm import load, stream_generate
+
+model, processor = load("Goekdeniz-Guelmez/Omoikane-50M-A27M-Base", trust_remote_code=False)
+for r in stream_generate(model, processor, "The history of the Roman Empire",
+                         max_tokens=64, temperature=0.8, top_p=0.95):
+    print(r.text, end="", flush=True)</code></pre>
+<pre id="code-instruct" role="tabpanel" aria-labelledby="tab-instruct" hidden><code>from transformers import AutoModelForCausalLM, AutoTokenizer
 
 repo = "Goekdeniz-Guelmez/Omoikane-50M-A27M-Instruct"
 tok = AutoTokenizer.from_pretrained(repo)
